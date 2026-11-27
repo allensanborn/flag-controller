@@ -9,11 +9,17 @@ Flag Controller ships with **GitHub OAuth** as its configured sign-in method, bu
 
 GitHub is the provider that comes set up out of the box, not a restriction. Because you host Flag Controller yourself, you can use any of the [providers Better Auth supports](https://www.better-auth.com/docs/concepts/oauth) instead of, or in addition to, GitHub. That means configuring the provider on the API's Better Auth instance and updating the login screen to sign in with it.
 
+![System context: a Flag Controller user signs in to Flag Controller through GitHub. A directory identity provider is shown dashed because it is planned.](/img/architecture/auth-context.svg)
+
 ## How it works
 
 The steps below describe the default GitHub flow.
 
 The API acts as the auth server. It exposes Better Auth's handler, which is configured with GitHub as its social provider. The UI uses the Better Auth client to start the sign-in flow and to read the current session.
+
+![Containers involved in authentication: the Web UI, the API and the database, plus GitHub.](/img/architecture/auth-containers.svg)
+
+![Sign-in sequence with GitHub, numbered 1 to 9.](/img/architecture/auth-sign-in.svg)
 
 1. From the login screen, a user selects **Login**.
 2. The browser is redirected to the API, which redirects to GitHub's OAuth authorization page.
@@ -23,6 +29,31 @@ The API acts as the auth server. It exposes Better Auth's handler, which is conf
 6. Signing out clears the session and returns the user to the login screen.
 
 Sessions are cookie based and stored in the database, so they can be revoked server side.
+
+## Authorization
+
+Signing in proves who a user is. Team membership decides what they can change.
+
+![A signed-in change: the API checks the session, then team membership, then writes the change and an audit log entry.](/img/architecture/auth-authorized-write.svg)
+
+1. A server action in the UI forwards the browser's session cookie to the API.
+2. The API looks up the session. A missing or expired session returns `401`.
+3. Before a write, the API checks that the user is a member of the team that owns the application. If not, it returns `403`.
+4. The API writes the change and records it in the audit log.
+
+## Sources of truth
+
+Each kind of identity data has one owner, either Flag Controller itself or a directory.
+
+| Data | Today: managed in Flag Controller | Planned: synced from a directory |
+| --- | --- | --- |
+| Users | Created the first time someone signs in with GitHub. | Only users the directory provisions can sign in. |
+| Teams and memberships | Created and edited in the UI. | Synced from directory groups. The UI shows them as read-only. |
+| Applications | Created and edited in the UI. | Synced through a bulk endpoint. The UI shows them as read-only. |
+
+:::caution
+Directory sync is not built yet. The design is tracked in [#91](https://github.com/cvs-health/flag-controller/issues/91), with sign-in and provisioning in [#87](https://github.com/cvs-health/flag-controller/issues/87), [#92](https://github.com/cvs-health/flag-controller/issues/92), [#94](https://github.com/cvs-health/flag-controller/issues/94) and [#95](https://github.com/cvs-health/flag-controller/issues/95), and may change.
+:::
 
 :::info
 New users are automatically added to a default organization so they can start using teams, applications, and feature flags right away. See [Governance](../guides/governance) for how team membership controls what a user is able to change.
