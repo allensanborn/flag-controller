@@ -160,6 +160,11 @@ function createTeamsRepository(db: DbOrTx) {
 
       return updated;
     },
+    restoreById: async (id: string) => {
+      const [restored = null] = await db.update(teams).set({ deletedAt: null }).where(eq(teams.id, id)).returning();
+
+      return restored;
+    },
     hardDeleteById: async (id: string) => {
       const [deleted = null] = await db.delete(teams).where(eq(teams.id, id)).returning();
 

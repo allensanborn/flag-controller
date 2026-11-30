@@ -165,6 +165,21 @@ describe('teamsRepository', () => {
     });
   });
 
+  describe('restoreById', () => {
+    it('clears deleted_at on the team with that id', async () => {
+      const [db, methods] = mockDb();
+      const teamsRepository = createTeamsRepository(db);
+      methods.returning.mockResolvedValue([{ id: 'team-1', deletedAt: null }]);
+
+      const result = await teamsRepository.restoreById('team-1');
+
+      expect(result).toEqual({ id: 'team-1', deletedAt: null });
+      expect(methods.update).toHaveBeenCalledExactlyOnceWith(teams);
+      expect(methods.set).toHaveBeenCalledExactlyOnceWith({ deletedAt: null });
+      expect(methods.where).toHaveBeenCalledExactlyOnceWith(eq(teams.id, 'team-1'));
+    });
+  });
+
   describe('hardDeleteById', () => {
     it('hard-deletes by id', async () => {
       const teamId = 'team-1';
