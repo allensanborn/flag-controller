@@ -18,24 +18,23 @@ workspace "Flag Controller authentication" "How users sign in and how the API de
             db = container "Database" "Users, OAuth accounts, sessions, organizations, teams, memberships and the audit log." "PostgreSQL" "Database"
         }
 
-        github = softwareSystem "GitHub" "OAuth identity provider, through a GitHub OAuth App." "External"
+        idp = softwareSystem "Identity provider" "Signs users in. Either GitHub (an OAuth App) or any OpenID Connect provider such as Entra ID, Okta, Google or Keycloak. AUTH_PROVIDER picks one when the API starts." "External"
 
-        directory = softwareSystem "Directory identity provider" "Planned: OIDC sign-in plus SCIM provisioning of users and groups (#87, #91, #92, #94)." "External,Planned"
+        directory = softwareSystem "Directory" "Planned: SCIM provisioning of users and groups (#91)." "External,Planned"
 
         user -> fc.ui "Signs in and manages flags using" "HTTPS"
-        user -> github "Approves the OAuth App on" "HTTPS"
+        user -> idp "Signs in at" "HTTPS"
         fc.ui -> fc.api "Starts sign-in, checks the session, and calls the API with the session cookie" "JSON/HTTPS"
         fc.api -> fc.ui "Redirects the browser back to, with a session cookie" "HTTPS"
-        fc.api -> github "Redirects the browser to, then exchanges the code for a token and reads the profile" "OAuth 2.0"
-        github -> fc.api "Redirects the browser back to the OAuth callback on" "HTTPS"
+        fc.api -> idp "Redirects the browser to, then exchanges the code for a token and reads the profile" "OAuth 2.0 or OpenID Connect"
+        idp -> fc.api "Redirects the browser back to the callback on" "HTTPS"
         fc.api -> fc.db "Reads and writes users, sessions and team memberships" "SQL"
 
-        user -> directory "Will sign in with" "OIDC" "Planned"
         directory -> fc.api "Will provision users and groups through" "SCIM 2.0" "Planned"
     }
 
     views {
-        systemContext fc "AuthContext" "Who takes part in signing in. The directory identity provider is planned, not built." {
+        systemContext fc "AuthContext" "Who takes part in signing in. The directory is planned, not built." {
             include *
             autolayout lr
         }
@@ -46,15 +45,15 @@ workspace "Flag Controller authentication" "How users sign in and how the API de
             autolayout lr
         }
 
-        dynamic fc "SignIn" "Signing in with GitHub, as built today." {
+        dynamic fc "SignIn" "Signing in, as built today: GitHub or an OpenID Connect provider, chosen by AUTH_PROVIDER." {
             user -> fc.ui "Opens a page. There is no valid session, so the UI shows the login screen"
             user -> fc.ui "Selects Login"
-            fc.ui -> fc.api "Calls signIn.social({ provider: 'github' }) from the browser"
-            fc.api -> github "Redirects the browser to GitHub's authorization page"
-            user -> github "Approves the OAuth App"
-            github -> fc.api "Redirects to the callback with an authorization code"
-            fc.api -> github "Exchanges the code for an access token and reads the profile"
-            fc.api -> fc.db "Creates or reuses the user. A new user joins the default organization and team. Stores the session"
+            fc.ui -> fc.api "Calls signIn.social (GitHub) or signIn.sso (OpenID Connect) from the browser, as GET /api/config says"
+            fc.api -> idp "Redirects the browser to the identity provider's authorization page"
+            user -> idp "Signs in and approves access"
+            idp -> fc.api "Redirects to the callback with an authorization code"
+            fc.api -> idp "Exchanges the code for an access token and reads the profile"
+            fc.api -> fc.db "Creates or reuses the user (OpenID Connect users are matched by the provider's subject, never email). A new user joins the default organization and team. Stores the session"
             fc.api -> fc.ui "Sets the session cookie and redirects back to the UI"
             autolayout tb
         }
