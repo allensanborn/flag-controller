@@ -8,7 +8,7 @@ import createTeamsRepository from 'repositories/teamsRepository.js';
 import mockDb from 'test/mockDb.js';
 import { PAGINATION_NO_LIMIT } from '../../constants/pagination.js';
 import { teamMembers, teams } from 'db/schema/auth.js';
-import { NotFoundError } from '../../errors/AppError.js';
+import { InternalError, NotFoundError } from '../../errors/AppError.js';
 
 describe('teamsRepository', () => {
   afterEach(() => {
@@ -178,7 +178,7 @@ describe('teamsRepository', () => {
   });
 
   describe('addMember', () => {
-    it('returns the existing row without inserting when the user is already a member', async () => {
+    it('returns the existing row when the insert conflicts with an existing membership', async () => {
       const existing = {
         id: 'tm-1',
         teamId: 'team-1',
@@ -188,15 +188,27 @@ describe('teamsRepository', () => {
       };
       const [db, methods] = mockDb();
       const teamsRepository = createTeamsRepository(db);
+      methods.returning.mockResolvedValue([]);
       methods.limit.mockResolvedValue([existing]);
 
       const result = await teamsRepository.addMember('team-1', 'user-1');
 
       expect(result).toEqual(existing);
+      expect(methods.onConflictDoNothing).toHaveBeenCalledExactlyOnceWith({
+        target: [teamMembers.teamId, teamMembers.userId],
+      });
       expect(methods.where).toHaveBeenCalledExactlyOnceWith(
         and(eq(teamMembers.teamId, 'team-1'), eq(teamMembers.userId, 'user-1')),
       );
-      expect(methods.insert).not.toHaveBeenCalled();
+    });
+
+    it('throws when the insert conflicts but no membership row can be read back', async () => {
+      const [db, methods] = mockDb();
+      const teamsRepository = createTeamsRepository(db);
+      methods.returning.mockResolvedValue([]);
+      methods.limit.mockResolvedValue([]);
+
+      await expect(teamsRepository.addMember('team-1', 'user-1')).rejects.toBeInstanceOf(InternalError);
     });
 
     it('inserts a membership row when the user is not yet a member', async () => {
@@ -209,7 +221,6 @@ describe('teamsRepository', () => {
       };
       const [db, methods] = mockDb();
       const teamsRepository = createTeamsRepository(db);
-      methods.limit.mockResolvedValue([]);
       methods.returning.mockResolvedValue([inserted]);
 
       const result = await teamsRepository.addMember('team-1', 'user-1');
