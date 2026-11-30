@@ -14,6 +14,7 @@ import { organizationPluginOptions } from 'shared-constants';
 import * as schema from './db/schema/auth.js';
 import createRepositories from 'utils/createRepositories.js';
 import { getAuthConfig } from './utils/getAuthConfig.js';
+import { isUniqueViolation } from './utils/pgErrors.js';
 import getCorsOrigins from './utils/getCorsOrigins.js';
 import normalizeTeamName from 'utils/normalizeTeamName.js';
 import { DEFAULT_ORGANIZATION } from './constants/organizations.js';
@@ -170,13 +171,24 @@ async function ensureDefaultMembership(userId: string): Promise<{ id: string }> 
     (await findDefaultOrganizationAndTeam(repositories)) ?? (await bootstrapDefaultOrganization(userId, repositories));
 
   if (!(await repositories.organizationsRepository.hasMember(organization.id, userId))) {
-    await auth.api.addMember({
-      body: {
-        organizationId: organization.id,
-        role: 'member',
-        userId,
-      },
-    });
+    try {
+      await auth.api.addMember({
+        body: {
+          organizationId: organization.id,
+          role: 'member',
+          userId,
+        },
+      });
+    } catch (error) {
+      // A concurrent sign-in by the same user won the check-then-insert race: the membership is what we wanted.
+      const alreadyMember =
+        error instanceof APIError && error.body?.code === 'USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION';
+      const lostRace = alreadyMember || isUniqueViolation(error);
+
+      if (!lostRace || !(await repositories.organizationsRepository.hasMember(organization.id, userId))) {
+        throw error;
+      }
+    }
   }
   // Idempotent: returns the existing row. Direct, like afterCreateTeam: there is no caller to authorize.
   await repositories.teamsRepository.addMember(team.id, userId);
