@@ -147,6 +147,10 @@ describe('LoginForm', () => {
       'sso_protocol_not_supported',
       'Your identity provider uses a sign-in protocol this deployment does not support. Contact your administrator.',
     ],
+    [
+      'PROVISIONING_FAILED',
+      'Sign-in could not be completed because setting up your access failed. Try again; if it keeps failing, contact your administrator.',
+    ],
     ['anything_else', 'Sign-in failed. Please try again or contact your administrator.'],
   ])('explains a rejected sign-in with code %s', async (code, message) => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(resolvePromiseWithData(githubConfig));

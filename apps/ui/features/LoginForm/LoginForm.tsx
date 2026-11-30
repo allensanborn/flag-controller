@@ -31,6 +31,8 @@ const signInErrorMessages: Record<string, string> = {
     'Your email address is not verified. Verify it with your identity provider, then try again.',
   [SignInErrorCode.ExternalIdMissing]:
     'Your identity provider did not send an account identifier. Contact your administrator.',
+  [SignInErrorCode.ProvisioningFailed]:
+    'Sign-in could not be completed because setting up your access failed. Try again; if it keeps failing, contact your administrator.',
   [SignInErrorCode.ProtocolNotSupported]:
     'Your identity provider uses a sign-in protocol this deployment does not support. Contact your administrator.',
   // Better Auth's own code: SSO sends it with spaces, the GitHub callback with underscores.

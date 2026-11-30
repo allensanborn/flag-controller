@@ -31,13 +31,15 @@ export const FieldErrorCode = {
 
 export type FieldErrorCode = (typeof FieldErrorCode)[keyof typeof FieldErrorCode];
 
-/** Why the API rejected an SSO sign-in. Better Auth adds it to the login redirect as `?error=`. */
+/** Why the API rejected a sign-in. Better Auth adds it to the login redirect as `?error=`. */
 export const SignInErrorCode = {
   EmailNotVerified: 'sso_email_not_verified',
   EmailDomainNotAllowed: 'sso_email_domain_not_allowed',
   ClaimNotAllowed: 'sso_claim_not_allowed',
   ExternalIdMissing: 'sso_external_id_missing',
   ProtocolNotSupported: 'sso_protocol_not_supported',
+  /** Adding the user to the default organization and team failed; signing in again retries it. */
+  ProvisioningFailed: 'PROVISIONING_FAILED',
 } as const;
 
 export type SignInErrorCode = (typeof SignInErrorCode)[keyof typeof SignInErrorCode];

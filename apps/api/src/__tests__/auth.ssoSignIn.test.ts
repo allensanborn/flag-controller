@@ -317,30 +317,23 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('OAuth and OIDC callbacks provis
       };
     }
 
-    it('answers a provisioning failure with a 500, not a redirect to the login page', async () => {
+    it('redirects to the login page with PROVISIONING_FAILED when provisioning fails', async () => {
       await signInWithGitHub('1');
       vi.spyOn(auth.api, 'addMember').mockRejectedValueOnce(new Error('connection terminated unexpectedly'));
 
       const failed = await signInWithGitHub('2');
 
-      // errorCallbackURL (/login) is not used: only an APIError with a code becomes a redirect.
-      expect(failed.callback.status).toBe(500);
-      expect(failed.location).toBeNull();
-      expect(failed.sessionCookie, 'the failed attempt should not sign the user in').toBeUndefined();
-    });
-
-    it('redirects to the login page with the code when provisioning fails with a coded APIError', async () => {
-      const { APIError } = await import('better-auth/api');
-      await signInWithGitHub('1');
-      vi.spyOn(auth.api, 'addMember').mockRejectedValueOnce(
-        APIError.from('INTERNAL_SERVER_ERROR', { code: 'PROVISIONING_FAILED', message: 'boom' }),
-      );
-
-      const failed = await signInWithGitHub('2');
-
       expect(failed.callback.status).toBe(302);
-      expect(failed.location).toBe(`${LOGIN_URL}?error=PROVISIONING_FAILED&error_description=boom`);
-      expect(failed.sessionCookie).toBeUndefined();
+      const location = new URL(failed.location ?? '');
+      expect(`${location.origin}${location.pathname}`).toBe(LOGIN_URL);
+      expect(location.searchParams.get('error')).toBe('PROVISIONING_FAILED');
+      // The driver's text stays in the server log.
+      expect(failed.location).not.toContain('connection');
+      expect(failed.sessionCookie, 'the failed attempt should not sign the user in').toBeUndefined();
+
+      const retry = await signInWithGitHub('2');
+      expect(retry.location).toBe(`${ORIGIN}/flags`);
+      expect(retry.sessionCookie).toBeDefined();
     });
   });
 });

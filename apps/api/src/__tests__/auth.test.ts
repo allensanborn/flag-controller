@@ -74,6 +74,7 @@ describe('auth database hooks', () => {
   });
 
   describe('session create before hook', () => {
+    const provisioningFailed = { status: 'INTERNAL_SERVER_ERROR', body: { code: 'PROVISIONING_FAILED' } };
     const { getBySlug, hasMember } = mockRepositories.organizationsRepository;
     const { findByName, addMember: addTeamMember } = mockRepositories.teamsRepository;
     const defaultOrganization = { id: 'org-1', name: 'default' };
@@ -91,7 +92,7 @@ describe('auth database hooks', () => {
       findByName.mockResolvedValue(defaultTeam);
       hasMember.mockResolvedValue(false);
 
-      const result = await hooks.session.create.before(session);
+      const result = await hooks.session.create.before(session, null);
 
       expect(result).toEqual({ data: { ...session, activeOrganizationId: 'org-1' } });
       expect(findByName).toHaveBeenCalledExactlyOnceWith('org-1', 'default');
@@ -112,11 +113,23 @@ describe('auth database hooks', () => {
       findByName.mockResolvedValue(defaultTeam);
       hasMember.mockResolvedValue(true);
 
-      const result = await hooks.session.create.before(session);
+      const result = await hooks.session.create.before(session, null);
 
       expect(result).toEqual({ data: { ...session, activeOrganizationId: 'org-1' } });
       expect(auth.api.addMember).not.toHaveBeenCalled();
       expect(addTeamMember).toHaveBeenCalledExactlyOnceWith('team-1', session.userId);
+    });
+
+    it('logs the original error and fails the sign-in with a coded APIError', async () => {
+      const failure = new Error('connection terminated unexpectedly');
+      getBySlug.mockRejectedValue(failure);
+      const logger = { error: vi.fn() };
+
+      const rejection = await hooks.session.create.before(session, { context: { logger } } as never).catch((e) => e);
+
+      expect(rejection).toMatchObject(provisioningFailed);
+      expect(rejection.body.message).not.toContain('connection');
+      expect(logger.error).toHaveBeenCalledExactlyOnceWith(expect.any(String), failure);
     });
 
     describe('when a concurrent sign-in adds the same user first', () => {
@@ -138,7 +151,7 @@ describe('auth database hooks', () => {
         hasMember.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
         vi.mocked(auth.api.addMember).mockRejectedValueOnce(error);
 
-        const result = await hooks.session.create.before(session);
+        const result = await hooks.session.create.before(session, null);
 
         expect(result).toEqual({ data: { ...session, activeOrganizationId: 'org-1' } });
         expect(addTeamMember).toHaveBeenCalledExactlyOnceWith('team-1', session.userId);
@@ -150,7 +163,7 @@ describe('auth database hooks', () => {
         hasMember.mockResolvedValue(false);
         vi.mocked(auth.api.addMember).mockRejectedValueOnce(uniqueViolation);
 
-        await expect(hooks.session.create.before(session)).rejects.toBe(uniqueViolation);
+        await expect(hooks.session.create.before(session, null)).rejects.toMatchObject(provisioningFailed);
         expect(addTeamMember).not.toHaveBeenCalled();
       });
 
@@ -160,7 +173,7 @@ describe('auth database hooks', () => {
         hasMember.mockResolvedValue(false);
         vi.mocked(auth.api.addMember).mockRejectedValueOnce(new Error('connection terminated unexpectedly'));
 
-        await expect(hooks.session.create.before(session)).rejects.toThrow('connection terminated unexpectedly');
+        await expect(hooks.session.create.before(session, null)).rejects.toMatchObject(provisioningFailed);
         expect(hasMember).toHaveBeenCalledOnce();
       });
     });
@@ -170,7 +183,7 @@ describe('auth database hooks', () => {
       findByName.mockResolvedValue(defaultTeam);
       hasMember.mockResolvedValue(true);
 
-      const result = await hooks.session.create.before(session);
+      const result = await hooks.session.create.before(session, null);
 
       expect(result).toEqual({ data: { ...session, activeOrganizationId: 'org-1' } });
       expect(mocks.lockClient.query).toHaveBeenCalledExactlyOnceWith('select pg_advisory_lock(hashtext($1))', [
@@ -194,7 +207,7 @@ describe('auth database hooks', () => {
       findByName.mockResolvedValueOnce(deletedTeam).mockResolvedValueOnce(deletedTeam).mockResolvedValue(defaultTeam);
       hasMember.mockResolvedValue(true);
 
-      const result = await hooks.session.create.before(session);
+      const result = await hooks.session.create.before(session, null);
 
       expect(result).toEqual({ data: { ...session, activeOrganizationId: 'org-1' } });
       expect(mockRepositories.teamsRepository.restoreById).toHaveBeenCalledExactlyOnceWith('team-1');
@@ -208,9 +221,7 @@ describe('auth database hooks', () => {
       getBySlug.mockResolvedValue(defaultOrganization);
       findByName.mockResolvedValue({ ...defaultTeam, deletedAt: new Date() });
 
-      await expect(hooks.session.create.before(session)).rejects.toThrow(
-        'Default organization bootstrap did not create the organization and team',
-      );
+      await expect(hooks.session.create.before(session, null)).rejects.toMatchObject(provisioningFailed);
       expect(mocks.lockClient.connect).toHaveBeenCalledOnce();
     });
 
@@ -219,7 +230,7 @@ describe('auth database hooks', () => {
       findByName.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValue(defaultTeam);
       hasMember.mockResolvedValue(false);
 
-      const result = await hooks.session.create.before(session);
+      const result = await hooks.session.create.before(session, null);
 
       expect(result).toEqual({ data: { ...session, activeOrganizationId: 'org-1' } });
       expect(auth.api.createTeam).toHaveBeenCalledExactlyOnceWith({
@@ -236,7 +247,7 @@ describe('auth database hooks', () => {
       findByName.mockResolvedValueOnce(null).mockResolvedValue(defaultTeam);
       hasMember.mockResolvedValue(false);
 
-      const result = await hooks.session.create.before(session);
+      const result = await hooks.session.create.before(session, null);
 
       expect(result).toEqual({ data: { ...session, activeOrganizationId: 'org-1' } });
       expect(auth.api.createOrganization).not.toHaveBeenCalled();
@@ -249,7 +260,7 @@ describe('auth database hooks', () => {
       getBySlug.mockResolvedValue(null);
       vi.mocked(auth.api.createOrganization).mockRejectedValue(new Error('boom'));
 
-      await expect(hooks.session.create.before(session)).rejects.toThrow('boom');
+      await expect(hooks.session.create.before(session, null)).rejects.toMatchObject(provisioningFailed);
       expect(mocks.lockClient.end).toHaveBeenCalledOnce();
     });
 
@@ -257,9 +268,7 @@ describe('auth database hooks', () => {
       getBySlug.mockResolvedValue(defaultOrganization);
       findByName.mockResolvedValue(null);
 
-      await expect(hooks.session.create.before(session)).rejects.toThrow(
-        'Default organization bootstrap did not create the organization and team',
-      );
+      await expect(hooks.session.create.before(session, null)).rejects.toMatchObject(provisioningFailed);
       expect(mocks.lockClient.end).toHaveBeenCalledOnce();
       expect(auth.api.addMember).not.toHaveBeenCalled();
     });
@@ -267,7 +276,7 @@ describe('auth database hooks', () => {
     it('leaves provisioning to the after hook inside the SSO callback transaction, where the user is not committed', async () => {
       mocks.getStore.mockReturnValue({ isTransactionActive: true });
 
-      const result = await hooks.session.create.before(session);
+      const result = await hooks.session.create.before(session, null);
 
       expect(result).toEqual({ data: session });
       expect(getBySlug).not.toHaveBeenCalled();

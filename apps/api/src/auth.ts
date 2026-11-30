@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: © 2026 CVS Health and/or one of its affiliates.
 // SPDX-License-Identifier: Apache-2.0
 
-import { ActionType, SubjectType, TeamCreateErrorCode } from 'shared-types';
+import { ActionType, SignInErrorCode, SubjectType, TeamCreateErrorCode } from 'shared-types';
 import { Client } from 'pg';
 import { APIError } from 'better-auth/api';
 import { sso } from '@better-auth/sso';
@@ -237,20 +237,30 @@ export const auth = betterAuth({
       create: {
         // Membership is provisioned here rather than in user.create.after: Better Auth runs that hook
         // once, after the user row commits, so a single failure there was never retried.
-        before: async (session) => {
+        before: async (session, ctx) => {
           // The SSO callback creates the user and their session in one transaction. The user row is
           // not visible to our own connections yet, so provisioning waits for the after hook.
           if (await isInsideAuthTransaction()) {
             return { data: session };
           }
-          const organization = await ensureDefaultMembership(session.userId);
+          try {
+            const organization = await ensureDefaultMembership(session.userId);
 
-          return {
-            data: {
-              ...session,
-              activeOrganizationId: organization.id,
-            },
-          };
+            return {
+              data: {
+                ...session,
+                activeOrganizationId: organization.id,
+              },
+            };
+          } catch (error) {
+            // An APIError with a code is what makes the OAuth and SSO callbacks redirect to errorCallbackURL
+            // (the login page) instead of answering 500. The driver's text stays in the log.
+            ctx?.context.logger.error('Default membership provisioning failed during sign-in', error);
+            throw APIError.from('INTERNAL_SERVER_ERROR', {
+              code: SignInErrorCode.ProvisioningFailed,
+              message: 'Sign-in could not be completed. Try again.',
+            });
+          }
         },
         // Runs after the transaction commits. A failure here would leave the user signed in without
         // memberships, and Better Auth only logs it, so the session is removed and the user signs in again.
