@@ -3,18 +3,28 @@
 
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { authClient } from '../../../lib/auth-client';
 import { HeaderMenu } from '../HeaderMenu';
 
+const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => router,
 }));
 
+type SignOutOptions = { fetchOptions?: { onSuccess?: () => void } };
+
 describe('HeaderMenu', () => {
+  beforeEach(() => {
+    router.push.mockClear();
+    router.refresh.mockClear();
+  });
+
   it('handles menu items', async () => {
     const open = vi.spyOn(window, 'open');
+    vi.mocked(authClient.signOut).mockResolvedValueOnce({ data: { success: true }, error: null } as never);
 
     render(<HeaderMenu />);
 
@@ -37,5 +47,35 @@ describe('HeaderMenu', () => {
     await waitFor(() => {
       expect(authClient.signOut).toHaveBeenCalledOnce();
     });
+  });
+
+  it('refreshes the server-rendered header after signing out', async () => {
+    vi.mocked(authClient.signOut).mockImplementationOnce((async (options?: SignOutOptions) => {
+      options?.fetchOptions?.onSuccess?.();
+      return { data: { success: true }, error: null };
+    }) as never);
+
+    render(<HeaderMenu />);
+
+    await userEvent.click(screen.getByLabelText('Header menu'));
+    await userEvent.click(screen.getByText('Log out'));
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/login'));
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it('shows an error when signing out fails', async () => {
+    vi.mocked(authClient.signOut).mockResolvedValueOnce({
+      data: null,
+      error: { status: 500, statusText: 'Internal Server Error' },
+    } as never);
+
+    render(<HeaderMenu />);
+
+    await userEvent.click(screen.getByLabelText('Header menu'));
+    await userEvent.click(screen.getByText('Log out'));
+
+    expect(await screen.findByText('Sign-out failed. Please try again.')).toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
   });
 });
