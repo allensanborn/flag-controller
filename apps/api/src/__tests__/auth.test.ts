@@ -13,6 +13,12 @@ const mocks = vi.hoisted(() => ({
   betterAuth: vi.fn(),
   drizzle: vi.fn(),
   lockClient: { connect: vi.fn(), query: vi.fn(), end: vi.fn() },
+  getStore: vi.fn(),
+}));
+
+vi.mock('@better-auth/core/context', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@better-auth/core/context')>()),
+  getCurrentDBAdapterAsyncLocalStorage: async () => ({ getStore: mocks.getStore }),
 }));
 
 vi.mock('pg', async (importOriginal) => ({
@@ -256,6 +262,54 @@ describe('auth database hooks', () => {
       );
       expect(mocks.lockClient.end).toHaveBeenCalledOnce();
       expect(auth.api.addMember).not.toHaveBeenCalled();
+    });
+
+    it('leaves provisioning to the after hook inside the SSO callback transaction, where the user is not committed', async () => {
+      mocks.getStore.mockReturnValue({ isTransactionActive: true });
+
+      const result = await hooks.session.create.before(session);
+
+      expect(result).toEqual({ data: session });
+      expect(getBySlug).not.toHaveBeenCalled();
+      expect(auth.api.addMember).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('session create after hook', () => {
+    const { getBySlug, hasMember } = mockRepositories.organizationsRepository;
+    const { findByName, addMember: addTeamMember } = mockRepositories.teamsRepository;
+    const updateSession = vi.fn();
+    const deleteSession = vi.fn();
+    const ctx = { context: { internalAdapter: { updateSession, deleteSession } } } as never;
+
+    it('provisions the user and sets the active organization on a session created without one', async () => {
+      getBySlug.mockResolvedValue({ id: 'org-1', name: 'default' });
+      findByName.mockResolvedValue({ id: 'team-1', name: 'default', deletedAt: null } as never);
+      hasMember.mockResolvedValue(false);
+
+      await hooks.session.create.after({ ...session, token: 'token-1' }, ctx);
+
+      expect(auth.api.addMember).toHaveBeenCalledExactlyOnceWith({
+        body: { organizationId: 'org-1', role: 'member', userId: session.userId },
+      });
+      expect(addTeamMember).toHaveBeenCalledExactlyOnceWith('team-1', session.userId);
+      expect(updateSession).toHaveBeenCalledExactlyOnceWith('token-1', { activeOrganizationId: 'org-1' });
+    });
+
+    it('leaves a session that already has an active organization alone', async () => {
+      await hooks.session.create.after({ ...session, activeOrganizationId: 'org-1' }, ctx);
+
+      expect(getBySlug).not.toHaveBeenCalled();
+      expect(updateSession).not.toHaveBeenCalled();
+    });
+
+    it('removes the session and rethrows when provisioning fails, so the user is not left without memberships', async () => {
+      const failure = new Error('connection terminated unexpectedly');
+      getBySlug.mockRejectedValue(failure);
+
+      await expect(hooks.session.create.after({ ...session, token: 'token-1' }, ctx)).rejects.toBe(failure);
+      expect(deleteSession).toHaveBeenCalledExactlyOnceWith('token-1');
+      expect(updateSession).not.toHaveBeenCalled();
     });
   });
 

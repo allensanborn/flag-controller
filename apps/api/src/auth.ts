@@ -5,6 +5,7 @@ import { ActionType, SubjectType, TeamCreateErrorCode } from 'shared-types';
 import { Client } from 'pg';
 import { APIError } from 'better-auth/api';
 import { sso } from '@better-auth/sso';
+import { getCurrentDBAdapterAsyncLocalStorage } from '@better-auth/core/context';
 import { isPublicRoutableHost } from '@better-auth/core/utils/host';
 import { betterAuth } from 'better-auth/minimal';
 import { defaultAc, adminAc, ownerAc } from 'better-auth/plugins/organization/access';
@@ -219,6 +220,10 @@ async function ensureDefaultMembership(userId: string): Promise<{ id: string }> 
   return organization;
 }
 
+async function isInsideAuthTransaction() {
+  return (await getCurrentDBAdapterAsyncLocalStorage()).getStore()?.isTransactionActive === true;
+}
+
 export const auth = betterAuth({
   // The SSO plugin's resolveUser requires native transactions; after-hooks still run post-commit.
   database: drizzleAdapter(db, { provider: 'pg', usePlural: true, schema, transaction: true }),
@@ -233,6 +238,11 @@ export const auth = betterAuth({
         // Membership is provisioned here rather than in user.create.after: Better Auth runs that hook
         // once, after the user row commits, so a single failure there was never retried.
         before: async (session) => {
+          // The SSO callback creates the user and their session in one transaction. The user row is
+          // not visible to our own connections yet, so provisioning waits for the after hook.
+          if (await isInsideAuthTransaction()) {
+            return { data: session };
+          }
           const organization = await ensureDefaultMembership(session.userId);
 
           return {
@@ -241,6 +251,20 @@ export const auth = betterAuth({
               activeOrganizationId: organization.id,
             },
           };
+        },
+        // Runs after the transaction commits. A failure here would leave the user signed in without
+        // memberships, and Better Auth only logs it, so the session is removed and the user signs in again.
+        after: async (session, ctx) => {
+          if (session.activeOrganizationId || !ctx) {
+            return;
+          }
+          try {
+            const organization = await ensureDefaultMembership(session.userId);
+            await ctx.context.internalAdapter.updateSession(session.token, { activeOrganizationId: organization.id });
+          } catch (error) {
+            await ctx.context.internalAdapter.deleteSession(session.token);
+            throw error;
+          }
         },
       },
     },
