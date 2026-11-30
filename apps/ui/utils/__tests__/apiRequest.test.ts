@@ -53,6 +53,14 @@ describe('apiRequest', () => {
     });
   });
 
+  it('should redirect to /login when the API rejects the session', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(resolvePromiseWithProblem(ErrorCode.Unauthorized));
+
+    await expect(apiRequest(url)).rejects.toMatchObject({
+      digest: expect.stringMatching(/^NEXT_REDIRECT;\w+;\/login;/),
+    });
+  });
+
   it('should preserve status, code, detail and field errors from a problem body', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(
       resolvePromiseWithProblem(ErrorCode.Validation, {

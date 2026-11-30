@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: © 2026 CVS Health and/or one of its affiliates.
 // SPDX-License-Identifier: Apache-2.0
 
+import { redirect } from 'next/navigation';
 import { ErrorCode } from 'shared-types';
 import { describe, expect, it } from 'vitest';
 
@@ -54,6 +55,17 @@ describe('actionErrorsFrom', () => {
     expect(actionErrorsFrom(error, { title: 'Failed' })).toEqual({
       actionError: { title: 'Failed', subtitle: 'Team not found.' },
     });
+  });
+
+  it('rethrows a Next.js redirect so a signed-out user reaches /login', () => {
+    let redirectError: unknown;
+    try {
+      redirect('/login');
+    } catch (error) {
+      redirectError = error;
+    }
+
+    expect(() => actionErrorsFrom(redirectError, { title: 'Failed' })).toThrow(redirectError as Error);
   });
 
   it('never renders text from a non-ApiError', () => {

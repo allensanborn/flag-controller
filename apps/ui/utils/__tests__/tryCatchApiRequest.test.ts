@@ -2,10 +2,19 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { ErrorCode } from 'shared-types';
+import { redirect } from 'next/navigation';
 import { describe, expect, it } from 'vitest';
 
 import { apiErrorFromBody } from '../ApiError';
 import tryCatchApiRequest from '../tryCatchApiRequest';
+
+function catchError(fn: () => void) {
+  try {
+    fn();
+  } catch (error) {
+    return error;
+  }
+}
 
 describe('tryCatchApiRequest', () => {
   it('returns the resolved value and no error when the request succeeds', async () => {
@@ -26,6 +35,12 @@ describe('tryCatchApiRequest', () => {
     expect(error).toBe(notFound);
     expect((error as typeof notFound).status).toBe(404);
     expect((error as typeof notFound).code).toBe(ErrorCode.NotFound);
+  });
+
+  it('rethrows a Next.js redirect so it can navigate', async () => {
+    const redirectError = catchError(() => redirect('/login'));
+
+    await expect(tryCatchApiRequest(Promise.reject(redirectError))).rejects.toBe(redirectError);
   });
 
   it('reports a 204 empty body to be empty', async () => {
