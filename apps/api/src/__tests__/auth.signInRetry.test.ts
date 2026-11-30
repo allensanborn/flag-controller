@@ -204,6 +204,38 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('GitHub sign-in adds users to th
     expect(await db.select().from(teams)).toHaveLength(1);
   });
 
+  it('restores a soft-deleted default team, keeping its id and members, when a new user signs in', async () => {
+    const owner = await signInWithGitHub('50');
+    const member = await signInWithGitHub('51');
+    expect(owner.sessionCookie).toBeDefined();
+    expect(member.sessionCookie).toBeDefined();
+    const [deletedTeam] = await db.select().from(teams).where(eq(teams.name, 'default'));
+    // What the DELETE route does to a team: it sets deleted_at and keeps the row, so the name stays taken.
+    await db
+      .update(teams)
+      .set({ deletedAt: sql`now()` })
+      .where(eq(teams.id, deletedTeam?.id ?? ''));
+
+    const newcomer = await signInWithGitHub('52');
+    expect.soft(newcomer.sessionCookie, 'a new user should be signed in').toBeDefined();
+    const newcomerMemberships = await getMemberships(newcomer.sessionCookie);
+    expect.soft(newcomerMemberships.teamMembership, 'new user should join the default team').toHaveLength(1);
+
+    const allTeams = await db.select().from(teams);
+    expect.soft(allTeams, 'the team is restored, not duplicated').toHaveLength(1);
+    expect.soft(allTeams[0]?.id, 'the restored team keeps its id').toBe(deletedTeam?.id);
+    expect.soft(allTeams[0]?.deletedAt, 'the team is live again').toBeNull();
+    // Earlier members keep their membership rows.
+    expect
+      .soft(
+        await db
+          .select()
+          .from(teamMembers)
+          .where(eq(teamMembers.teamId, deletedTeam?.id ?? '')),
+      )
+      .toHaveLength(3);
+  });
+
   it('adds a user who signs in while the first user is still creating the default organization', async () => {
     // Hold the first user's bootstrap after the organization and owner commit, before the default team exists.
     const organizationPlugin = auth.options.plugins.find((plugin) => plugin.id === 'organization');
