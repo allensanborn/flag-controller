@@ -1,7 +1,10 @@
 # Authentication and authorization in Flag Controller (issue #99).
-# Rendered SVGs live in apps/docs/static/img/architecture/. To regenerate, from this directory:
-#   docker run --rm -v "$PWD:/work" -w /work structurizr/structurizr export -workspace workspace.dsl -format plantuml -output exports
-#   docker run --rm -v "$PWD/exports:/data" -w /data plantuml/plantuml -tsvg "structurizr-*.puml"
+# Rendered SVGs live in apps/docs/static/img/architecture/. They use Structurizr's own renderer.
+# To regenerate, from this directory:
+#   docker network create sz-net
+#   docker run -d --name sz-local --network sz-net -v "$PWD:/usr/local/structurizr" structurizr/structurizr:2026.10.26-playwright local
+#   docker run --rm --network sz-net -v "$PWD/exports:/out" structurizr/structurizr:2026.10.26-playwright export -f svg -url http://sz-local:8080/workspace/1/diagrams -o /out
+#   docker rm -f sz-local
 workspace "Flag Controller authentication" "How users sign in and how the API decides what they can change." {
 
     !identifiers hierarchical
@@ -63,6 +66,11 @@ workspace "Flag Controller authentication" "How users sign in and how the API de
             fc.api -> fc.db "Authorization: checks the user is on the team that owns the application. Returns 403 if not"
             fc.api -> fc.db "Writes the change and an audit log entry"
             autolayout lr
+        }
+
+        properties {
+            # Hide the title/description/date footer: the date changes every render.
+            "structurizr.metadata" "false"
         }
 
         styles {
