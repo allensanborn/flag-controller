@@ -34,6 +34,7 @@ vi.mock('better-auth/minimal', () => ({
       addMember: vi.fn(),
       addTeamMember: vi.fn(),
       createOrganization: vi.fn(),
+      createTeam: vi.fn(),
       getSession: () => ({
         user: {
           id: '123',

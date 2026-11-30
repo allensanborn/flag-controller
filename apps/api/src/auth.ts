@@ -16,15 +16,13 @@ import { organizationPluginOptions } from 'shared-constants';
 
 import * as schema from './db/schema/auth.js';
 import createRepositories from 'utils/createRepositories.js';
-import createServices from 'utils/createServices.js';
-import createTeamsService from 'services/teamsService.js';
+import { getAuthConfig, type SsoConfig } from './utils/getAuthConfig.js';
 import getCorsOrigins from './utils/getCorsOrigins.js';
 import normalizeTeamName from 'utils/normalizeTeamName.js';
 import { DEFAULT_ORGANIZATION } from './constants/organizations.js';
 import { SYSTEM } from './constants/common.js';
 import { createProvisionSsoUser, createResolveSsoUser } from 'utils/ssoUser.js';
-import { createWithTransaction } from 'utils/withTransaction.js';
-import { getAuthConfig, type SsoConfig } from './utils/getAuthConfig.js';
+import { InternalError } from './errors/AppError.js';
 import { connectionSettings, pool } from './plugins/drizzle.js';
 
 type HookParameters<T extends keyof NonNullable<OrganizationOptions['organizationHooks']>> = Parameters<
@@ -36,7 +34,6 @@ const authConfig = getAuthConfig();
 const ssoConfig = 'sso' in authConfig ? authConfig.sso : undefined;
 
 const db = drizzle(pool);
-const withTransaction = createWithTransaction(db);
 
 function createSsoPlugin(config: SsoConfig) {
   return sso({
@@ -115,43 +112,59 @@ export async function afterCreateTeam({ team, user }: HookParameters<'afterCreat
   await repositories.teamsRepository.addMember(team.id, user.id);
 }
 
-async function addUserToDefaultTeam(userId: string, repositories: ReturnType<typeof createRepositories>) {
-  const { teamsService: _teamsService, ...services } = createServices(repositories, withTransaction);
-  const teamService = createTeamsService({
-    repositories,
-    withTransaction,
-    // No caller to authorize against here; see hooks below. Don't reuse this instance elsewhere.
-    services: { ...services, authorizationService: { assertCanWrite: () => Promise.resolve() } },
-  });
-  const defaultTeam = await teamService.getTeamByName(DEFAULT_ORGANIZATION.slug);
-  await teamService.addMembers(defaultTeam.id, [userId], userId);
+type Repositories = ReturnType<typeof createRepositories>;
+type DefaultOrganizationAndTeam = { organization: { id: string }; team: { id: string } };
+
+/** The default organization and its default team, or null until both exist. */
+async function findDefaultOrganizationAndTeam(repositories: Repositories): Promise<DefaultOrganizationAndTeam | null> {
+  const organization = await repositories.organizationsRepository.getBySlug(DEFAULT_ORGANIZATION.slug);
+  const team =
+    organization && (await repositories.teamsRepository.findByName(organization.id, DEFAULT_ORGANIZATION.slug));
+
+  return organization && team ? { organization, team } : null;
 }
 
-/** Creates the default organization, and through the organization plugin its default team, with the user as owner. */
-async function createDefaultOrganization(
+/**
+ * Creates whatever is missing of the default organization and team: both for the very first user (who
+ * becomes owner), or just the team when an earlier createOrganization failed after the organization insert.
+ */
+async function bootstrapDefaultOrganization(
   userId: string,
-  repositories: ReturnType<typeof createRepositories>,
-): Promise<{ id: string }> {
-  // Serializes concurrent very-first sign-ins, across API instances too: the loser waits until the
-  // organization, its owner and the default team all exist (createOrganization is not one transaction).
-  // A dedicated connection, not a pool one, so waiters can't exhaust the pool the winner needs.
+  repositories: Repositories,
+): Promise<DefaultOrganizationAndTeam> {
+  // Serializes bootstrap across concurrent sign-ins and API instances. createOrganization is not one
+  // transaction, so anyone who saw the organization or team missing waits here until both exist.
+  // A dedicated connection, not a pool one, so waiters can't exhaust the pool the bootstrapper needs.
   const client = new Client(connectionSettings);
   await client.connect();
 
   try {
     await client.query('select pg_advisory_lock(hashtext($1))', [`organization:${DEFAULT_ORGANIZATION.slug}`]);
-    const organization = await repositories.organizationsRepository.getBySlug(DEFAULT_ORGANIZATION.slug);
-    if (organization) {
-      return organization;
+    const existing = await findDefaultOrganizationAndTeam(repositories);
+    if (existing) {
+      return existing;
     }
 
-    return await auth.api.createOrganization({
-      body: {
-        name: DEFAULT_ORGANIZATION.name,
-        slug: DEFAULT_ORGANIZATION.slug,
-        userId,
-      },
-    });
+    const organization = await repositories.organizationsRepository.getBySlug(DEFAULT_ORGANIZATION.slug);
+    if (organization) {
+      await auth.api.createTeam({ body: { name: DEFAULT_ORGANIZATION.slug, organizationId: organization.id } });
+    } else {
+      // Also creates the default team of the same name, with the user in it.
+      await auth.api.createOrganization({
+        body: {
+          name: DEFAULT_ORGANIZATION.name,
+          slug: DEFAULT_ORGANIZATION.slug,
+          userId,
+        },
+      });
+    }
+
+    const created = await findDefaultOrganizationAndTeam(repositories);
+    if (!created) {
+      throw new InternalError({ message: 'Default organization bootstrap did not create the organization and team' });
+    }
+
+    return created;
   } finally {
     // Closing the session releases the advisory lock.
     await client.end();
@@ -159,15 +172,15 @@ async function createDefaultOrganization(
 }
 
 /**
- * Puts the user in the default organization and its default team, creating both for the very first
- * user. Runs on every sign-in and each step is a no-op once done, so a failure on one sign-in is
+ * Puts the user in the default organization and its default team, creating whatever is missing of
+ * either. Runs on every sign-in and each step is a no-op once done, so a failure on one sign-in is
  * repaired by the next one instead of leaving the user signed in without memberships.
  */
 async function ensureDefaultMembership(userId: string): Promise<{ id: string }> {
   const repositories = createRepositories(db);
-  const organization =
-    (await repositories.organizationsRepository.getBySlug(DEFAULT_ORGANIZATION.slug)) ??
-    (await createDefaultOrganization(userId, repositories));
+  // Lock-free unless the organization or the team is missing.
+  const { organization, team } =
+    (await findDefaultOrganizationAndTeam(repositories)) ?? (await bootstrapDefaultOrganization(userId, repositories));
 
   if (!(await repositories.organizationsRepository.hasMember(organization.id, userId))) {
     await auth.api.addMember({
@@ -178,8 +191,8 @@ async function ensureDefaultMembership(userId: string): Promise<{ id: string }> 
       },
     });
   }
-  // Idempotent: teamsRepository.addMember returns the existing row.
-  await addUserToDefaultTeam(userId, repositories);
+  // Idempotent: returns the existing row. Direct, like afterCreateTeam: there is no caller to authorize.
+  await repositories.teamsRepository.addMember(team.id, userId);
 
   return organization;
 }
