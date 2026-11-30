@@ -20,6 +20,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { Pool } from 'pg';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { OrganizationOptions } from 'better-auth/plugins';
 
 import { accounts, members, organizations, teamMembers, teams, users } from '../db/schema/auth.js';
 
@@ -182,4 +183,77 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('GitHub sign-in adds users to th
     expect(await db.select().from(organizations)).toHaveLength(1);
     expect(await db.select().from(teams)).toHaveLength(1);
   });
+
+  it('recreates a missing default team and adds users to it on their next sign-in', async () => {
+    const owner = await signInWithGitHub('20');
+    expect(owner.sessionCookie).toBeDefined();
+    // What createOrganization leaves when it commits the organization but fails before the default team.
+    await db.delete(teams);
+
+    const newcomer = await signInWithGitHub('21');
+    expect.soft(newcomer.sessionCookie, 'a new user should be signed in').toBeDefined();
+    const newcomerMemberships = await getMemberships(newcomer.sessionCookie);
+    expect.soft(newcomerMemberships.orgMembership, 'new user should join the organization').toHaveLength(1);
+    expect.soft(newcomerMemberships.teamMembership, 'new user should join the recreated team').toHaveLength(1);
+
+    const ownerAgain = await signInWithGitHub('20');
+    expect.soft(ownerAgain.sessionCookie, 'the owner should be signed in').toBeDefined();
+    const ownerMemberships = await getMemberships(ownerAgain.sessionCookie);
+    expect.soft(ownerMemberships.orgMembership[0]?.role, 'the owner keeps their role').toBe('owner');
+    expect.soft(ownerMemberships.teamMembership, 'the owner should rejoin the recreated team').toHaveLength(1);
+    expect(await db.select().from(teams)).toHaveLength(1);
+  });
+
+  it('adds a user who signs in while the first user is still creating the default organization', async () => {
+    // Hold the first user's bootstrap after the organization and owner commit, before the default team exists.
+    const organizationPlugin = auth.options.plugins.find((plugin) => plugin.id === 'organization');
+    const hooks = (organizationPlugin as unknown as { options: OrganizationOptions }).options.organizationHooks;
+    const beforeCreateTeam = hooks?.beforeCreateTeam;
+    if (!hooks || !beforeCreateTeam) throw new Error('beforeCreateTeam hook not configured');
+    let reachTeamCreation = () => {};
+    const teamCreationReached = new Promise<void>((resolve) => {
+      reachTeamCreation = resolve;
+    });
+    let releaseTeamCreation = () => {};
+    const teamCreationReleased = new Promise<void>((resolve) => {
+      releaseTeamCreation = resolve;
+    });
+    hooks.beforeCreateTeam = async (data) => {
+      reachTeamCreation();
+      await teamCreationReleased;
+      return beforeCreateTeam(data);
+    };
+
+    try {
+      const first = signInWithGitHub('30');
+      await teamCreationReached;
+      const second = signInWithGitHub('31');
+      // Let the first user finish once the second has either finished or is waiting for the bootstrap lock.
+      await Promise.race([second, advisoryLockWaiter()]);
+      releaseTeamCreation();
+
+      const results = await Promise.all([first, second]);
+      const roles = [];
+      for (const [index, result] of results.entries()) {
+        expect.soft(result.sessionCookie, `user ${index} should be signed in`).toBeDefined();
+        const { orgMembership, teamMembership } = await getMemberships(result.sessionCookie);
+        expect.soft(orgMembership, `user ${index} should be a member of the default organization`).toHaveLength(1);
+        expect.soft(teamMembership, `user ${index} should be a member of the default team`).toHaveLength(1);
+        roles.push(orgMembership[0]?.role);
+      }
+      expect(roles).toEqual(['owner', 'member']);
+    } finally {
+      hooks.beforeCreateTeam = beforeCreateTeam;
+      releaseTeamCreation();
+    }
+  });
+
+  /** Resolves once a connection is waiting on a Postgres advisory lock, or after 5s. */
+  async function advisoryLockWaiter() {
+    for (let attempt = 0; attempt < 250; attempt += 1) {
+      const { rows } = await db.execute(sql`select 1 from pg_locks where locktype = 'advisory' and not granted`);
+      if (rows.length > 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  }
 });
