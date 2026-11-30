@@ -1,10 +1,6 @@
 # Authentication and authorization in Flag Controller (issue #99).
 # Rendered SVGs live in apps/docs/static/img/architecture/. They use Structurizr's own renderer.
-# To regenerate, from this directory:
-#   docker network create sz-net
-#   docker run -d --name sz-local --network sz-net -v "$PWD:/usr/local/structurizr" structurizr/structurizr:2026.10.26-playwright local
-#   docker run --rm --network sz-net -v "$PWD/exports:/out" structurizr/structurizr:2026.10.26-playwright export -f svg -url http://sz-local:8080/workspace/1/diagrams -o /out
-#   docker rm -f sz-local
+# To regenerate them, run ./render.sh from this directory (needs Docker).
 workspace "Flag Controller authentication" "How users sign in and how the API decides what they can change." {
 
     !identifiers hierarchical

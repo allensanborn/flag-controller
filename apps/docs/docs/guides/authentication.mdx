@@ -3,34 +3,32 @@ title: Authentication
 sidebar_position: 3
 ---
 
-# Authentication
+Flag Controller signs users in with **GitHub OAuth 2.0** or with **any OpenID Connect (OIDC) identity provider**, such as Entra ID, Okta, Google, or Keycloak. It uses [Better Auth](https://www.better-auth.com/).
 
-Flag Controller signs users in with **GitHub OAuth** or with **any OpenID Connect (OIDC) identity provider**, such as Entra ID, Okta, Google or Keycloak. It is built on [Better Auth](https://www.better-auth.com/).
+The `AUTH_PROVIDER` environment variable picks the provider when the API starts: `github` by default, or `sso` for OpenID Connect. The API offers one provider at a time, and the login screen asks `GET /api/config` which one to start. The API README lists the variables each provider needs, the callback URLs, and the OIDC restrictions.
 
-The `AUTH_PROVIDER` environment variable picks the provider when the API starts. It is `github` by default, or `sso` for OpenID Connect. The API offers one provider at a time, and the login screen asks `GET /api/config` which one to start. The variables each provider needs, the callback URLs and the OIDC restrictions are documented in the API README.
-
-![System context: a Flag Controller user signs in to Flag Controller through an identity provider, GitHub or OpenID Connect. A directory is shown dashed because it is planned.](/img/architecture/auth-context.svg)
+![System context: a Flag Controller user signs in to Flag Controller through an identity provider, GitHub or OpenID Connect. The directory has a dashed border because it's planned.](/img/architecture/auth-context.svg)
 
 ## How it works
 
 The steps below apply to both providers. Where they differ, the text says so.
 
-The API acts as the auth server. It exposes Better Auth's handler, which is configured with the provider that `AUTH_PROVIDER` selects. The UI uses the Better Auth client to start the sign-in flow and to read the current session.
+The API acts as the auth server. It exposes the Better Auth handler, configured with the provider that `AUTH_PROVIDER` selects. The UI uses the Better Auth client to start the sign-in flow and to read the current session.
 
-![Containers involved in authentication: the Web UI, the API and the database, plus the identity provider.](/img/architecture/auth-containers.svg)
+![Containers involved in authentication: the Web UI, the API, and the database, plus the identity provider.](/img/architecture/auth-containers.svg)
 
 ![Sign-in sequence with an identity provider, numbered 1 to 9.](/img/architecture/auth-sign-in.svg)
 
 1. From the login screen, a user selects **Login**. The UI starts the flow for the configured provider: `signIn.social` for GitHub, `signIn.sso` for OpenID Connect.
-2. The browser is redirected to the API, which redirects to the identity provider's authorization page.
+2. The API redirects the browser to the identity provider's authorization page.
 3. After the user signs in and approves access, the identity provider redirects back to the API.
-4. Better Auth exchanges the authorization code for an access token, creates or reuses the user record, and issues a session cookie. An OIDC user is matched by the provider's stable subject, never by email.
-5. Every subsequent request to a protected API route is validated against that session. Requests without a valid session are rejected.
+4. Better Auth exchanges the authorization code for an access token, creates or reuses the user record, and issues a session cookie. Better Auth matches an OIDC user by the provider's stable subject, never by email.
+5. The API checks every later request to a protected route against that session, and rejects requests without a valid session.
 6. Signing out clears the session and returns the user to the login screen.
 
-If a user cancels at the identity provider, or the sign-in is rejected, the browser returns to `/login`. The page shows a fixed message for the error.
+If a user cancels at the identity provider, or the provider rejects the sign-in, the browser returns to `/login`. The page shows a fixed message for the error.
 
-Sessions are cookie based and stored in the database, so they can be revoked server side.
+The database stores sessions, and the browser holds them in a cookie, so the server can revoke a session.
 
 ## Authorization
 
@@ -40,7 +38,7 @@ Signing in proves who a user is. Team membership decides what they can change.
 
 1. A server action in the UI forwards the browser's session cookie to the API.
 2. The API looks up the session. A missing or expired session returns `401`.
-3. Before a write, the API checks that the user is a member of the team that owns the application. If not, it returns `403`.
+3. Before a write, the API checks that the user belongs to the team that owns the app. If not, it returns `403`.
 4. The API writes the change and records it in the audit log.
 
 ## Sources of truth
@@ -49,18 +47,18 @@ Each kind of identity data has one owner, either Flag Controller itself or a dir
 
 | Data | Today: managed in Flag Controller | Planned: synced from a directory |
 | --- | --- | --- |
-| Users | Created the first time someone signs in, with GitHub or OpenID Connect. | Only users the directory provisions can sign in. |
+| Users | Created the first time someone signs in with GitHub or OpenID Connect. | Only users the directory provisions can sign in. |
 | Teams and memberships | Created and edited in the UI. | Synced from directory groups. The UI shows them as read-only. |
 | Applications | Created and edited in the UI. | Synced through a bulk endpoint. The UI shows them as read-only. |
 
 :::caution
-Directory sync is not built yet. The design is tracked in [#91](https://github.com/cvs-health/flag-controller/issues/91), with sign-in and provisioning in [#87](https://github.com/cvs-health/flag-controller/issues/87), [#92](https://github.com/cvs-health/flag-controller/issues/92), [#94](https://github.com/cvs-health/flag-controller/issues/94) and [#95](https://github.com/cvs-health/flag-controller/issues/95), and may change.
+Directory sync isn't built yet, and its design may change. [#91](https://github.com/cvs-health/flag-controller/issues/91) tracks the design, and [#87](https://github.com/cvs-health/flag-controller/issues/87), [#92](https://github.com/cvs-health/flag-controller/issues/92), [#94](https://github.com/cvs-health/flag-controller/issues/94), and [#95](https://github.com/cvs-health/flag-controller/issues/95) track sign-in and provisioning.
 :::
 
 :::info
-New users are automatically added to a default organization so they can start using teams, applications, and feature flags right away. See [Governance](../guides/governance) for how team membership controls what a user is able to change.
+Flag Controller adds new users to a default organization, so they can start using teams, applications, and feature flags right away. See [Governance](../guides/governance) for how team membership controls what a user can change.
 :::
 
 :::note
-Setting up the GitHub OAuth App or the OpenID Connect client, and their credentials, is a deployment concern, so it is documented alongside the code rather than here. If you are running Flag Controller yourself, see the **Authentication** section of the API README (`apps/api/README.md`) for the required environment variables, the callback URLs, and the OIDC restrictions.
+Setting up the GitHub OAuth App or the OpenID Connect client, and their credentials, belongs to deployment, so the code's own docs cover it. If you run Flag Controller yourself, see the **Authentication** section of the API README (`apps/api/README.md`) for the required environment variables, the callback URLs, and the OIDC restrictions.
 :::
