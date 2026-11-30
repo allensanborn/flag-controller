@@ -33,10 +33,15 @@ export function LoginForm({ className }: LoginFormProps) {
 
     try {
       const callbackURL = new URL('/flags', window.location.origin).toString();
-      await authClient.signIn.social({
+      // Better Auth resolves with `error` instead of throwing.
+      const { error } = await authClient.signIn.social({
         provider: provider.id,
         callbackURL,
       });
+
+      if (error) {
+        setSubmitStatus(ActionStatus.Error);
+      }
     } catch (_error) {
       setSubmitStatus(ActionStatus.Error);
     }
