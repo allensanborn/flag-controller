@@ -280,6 +280,55 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('GitHub sign-in adds users to th
     }
   });
 
+  it('signs in both when two sign-ins by the same existing user race to add the membership', async () => {
+    await signInWithGitHub('60');
+    const existing = await signInWithGitHub('61');
+    expect(existing.sessionCookie).toBeDefined();
+    // The user exists but lacks the membership, as after a failed earlier sign-in.
+    await db.delete(teamMembers);
+    await db.delete(members).where(eq(members.role, 'member'));
+
+    // Both sign-ins pass hasMember before either inserts. The first addMember waits for the second
+    // call to arrive, then the second waits for the first to commit, so the second must handle
+    // the membership appearing under it, whether or not a unique index exists.
+    // An earlier test's spy stays installed; wrapping it would make the wrapper call itself.
+    if (vi.isMockFunction(auth.api.addMember)) auth.api.addMember.mockRestore();
+    const addMember = auth.api.addMember;
+    let calls = 0;
+    let secondArrived = () => {};
+    const secondHasArrived = new Promise<void>((resolve) => {
+      secondArrived = resolve;
+    });
+    let firstDone = () => {};
+    const firstHasFinished = new Promise<void>((resolve) => {
+      firstDone = resolve;
+    });
+    const spy = vi.spyOn(auth.api, 'addMember').mockImplementation(async (...args) => {
+      calls += 1;
+      if (calls === 1) {
+        await Promise.race([secondHasArrived, new Promise((resolve) => setTimeout(resolve, 1000))]);
+        try {
+          return await addMember(...args);
+        } finally {
+          firstDone();
+        }
+      }
+      secondArrived();
+      await firstHasFinished;
+      return addMember(...args);
+    });
+
+    const results = await Promise.all([signInWithGitHub('61'), signInWithGitHub('61')]);
+
+    expect(spy).toHaveBeenCalledTimes(2);
+    for (const [index, result] of results.entries()) {
+      expect.soft(result.sessionCookie, `sign-in ${index} should succeed`).toBeDefined();
+    }
+    const { orgMembership, teamMembership } = await getMemberships(results[0].sessionCookie);
+    expect(orgMembership).toHaveLength(1);
+    expect(teamMembership).toHaveLength(1);
+  });
+
   /** Resolves once a connection is waiting on a Postgres advisory lock, or after 5s. */
   async function advisoryLockWaiter() {
     for (let attempt = 0; attempt < 250; attempt += 1) {

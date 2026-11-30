@@ -3,6 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ActionType, SubjectType, TeamCreateErrorCode } from 'shared-types';
+import { APIError } from 'better-auth/api';
 
 import { SYSTEM } from '../constants/common.js';
 import { afterCreateTeam, auth, beforeCreateTeam, organizationRoles } from '../auth.js';
@@ -110,6 +111,52 @@ describe('auth database hooks', () => {
       expect(result).toEqual({ data: { ...session, activeOrganizationId: 'org-1' } });
       expect(auth.api.addMember).not.toHaveBeenCalled();
       expect(addTeamMember).toHaveBeenCalledExactlyOnceWith('team-1', session.userId);
+    });
+
+    describe('when a concurrent sign-in adds the same user first', () => {
+      const alreadyAMember = APIError.from('BAD_REQUEST', {
+        code: 'USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION',
+        message: 'User is already a member of this organization',
+      });
+      const uniqueViolation = Object.assign(new Error('duplicate key value violates unique constraint'), {
+        code: '23505',
+      });
+
+      it.each([
+        ['Better Auth already-a-member error', alreadyAMember],
+        ['unique violation', uniqueViolation],
+        ['wrapped unique violation', new Error('Failed query', { cause: uniqueViolation })],
+      ])('signs in when addMember rejects with a %s and the membership now exists', async (_name, error) => {
+        getBySlug.mockResolvedValue(defaultOrganization);
+        findByName.mockResolvedValue(defaultTeam);
+        hasMember.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+        vi.mocked(auth.api.addMember).mockRejectedValueOnce(error);
+
+        const result = await hooks.session.create.before(session);
+
+        expect(result).toEqual({ data: { ...session, activeOrganizationId: 'org-1' } });
+        expect(addTeamMember).toHaveBeenCalledExactlyOnceWith('team-1', session.userId);
+      });
+
+      it('rethrows when addMember fails with a unique violation but the membership still does not exist', async () => {
+        getBySlug.mockResolvedValue(defaultOrganization);
+        findByName.mockResolvedValue(defaultTeam);
+        hasMember.mockResolvedValue(false);
+        vi.mocked(auth.api.addMember).mockRejectedValueOnce(uniqueViolation);
+
+        await expect(hooks.session.create.before(session)).rejects.toBe(uniqueViolation);
+        expect(addTeamMember).not.toHaveBeenCalled();
+      });
+
+      it('rethrows an unrelated addMember error without re-checking the membership', async () => {
+        getBySlug.mockResolvedValue(defaultOrganization);
+        findByName.mockResolvedValue(defaultTeam);
+        hasMember.mockResolvedValue(false);
+        vi.mocked(auth.api.addMember).mockRejectedValueOnce(new Error('connection terminated unexpectedly'));
+
+        await expect(hooks.session.create.before(session)).rejects.toThrow('connection terminated unexpectedly');
+        expect(hasMember).toHaveBeenCalledOnce();
+      });
     });
 
     it('creates the default organization with the first user as owner, under an advisory lock', async () => {
