@@ -10,6 +10,7 @@ import type { With } from '../types/common.js';
 import type { teams, users } from 'db/schema/auth.js';
 import { NotFoundError, UnprocessableError } from '../errors/AppError.js';
 import { PAGINATION_NO_LIMIT } from '../constants/pagination.js';
+import { DEFAULT_ORGANIZATION } from '../constants/organizations.js';
 
 interface ListTeamsWith extends With {
   applications: boolean;
@@ -165,6 +166,15 @@ function createTeamsService({ repositories, assertCanWrite, withTransaction }: S
           message: `Team not found: ${teamId}`,
           detail: 'Team not found.',
           context: { teamId },
+        });
+      }
+
+      // Every new user is added to the default team on sign-up (see auth.ts).
+      if (team.name === DEFAULT_ORGANIZATION.slug) {
+        throw new UnprocessableError({
+          message: 'Cannot delete the default team',
+          detail: 'Cannot delete the default team. New users are added to it when they sign up.',
+          context: { teamId, rule: TeamDeleteErrorCode.DefaultTeam },
         });
       }
 

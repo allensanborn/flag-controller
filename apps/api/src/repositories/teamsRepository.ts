@@ -143,7 +143,11 @@ function createTeamsRepository(db: DbOrTx) {
       return team;
     },
     getByName: async (name: string) => {
-      const [team = null] = await db.select().from(teams).where(eq(teams.name, name)).limit(1);
+      const [team = null] = await db
+        .select()
+        .from(teams)
+        .where(and(eq(teams.name, name), isNull(teams.deletedAt)))
+        .limit(1);
 
       if (!team) {
         throw new NotFoundError({ message: 'Team not found', detail: 'Team not found.', context: { name } });
