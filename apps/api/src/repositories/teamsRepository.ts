@@ -57,27 +57,30 @@ function createTeamsRepository(db: DbOrTx) {
       return { teamIds: [...new Set(rows.map((row) => row.teamId))] };
     },
 
+    // Idempotent and race-safe: the unique (team_id, user_id) index makes a concurrent insert a no-op,
+    // and the loser reads back the winner's row.
     addMember: async (teamId: string, userId: string) => {
+      const [inserted] = await db
+        .insert(teamMembers)
+        .values({ id: nanoid(), teamId, userId, createdAt: new Date() })
+        .onConflictDoNothing({ target: [teamMembers.teamId, teamMembers.userId] })
+        .returning();
+
+      if (inserted) {
+        return inserted;
+      }
+
       const [existing] = await db
         .select()
         .from(teamMembers)
         .where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId)))
         .limit(1);
 
-      if (existing) {
-        return existing;
+      if (!existing) {
+        throw new InternalError({ message: 'Team member row missing after conflicting insert' });
       }
 
-      const [inserted] = await db
-        .insert(teamMembers)
-        .values({ id: nanoid(), teamId, userId, createdAt: new Date() })
-        .returning();
-
-      if (!inserted) {
-        throw new InternalError({ message: 'Insert returned no team member row' });
-      }
-
-      return inserted;
+      return existing;
     },
 
     removeMember: async (teamId: string, userId: string) => {
