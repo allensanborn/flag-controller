@@ -4,7 +4,7 @@
 'use client';
 
 import classNames from 'classnames';
-import { HeaderGlobalAction, HeaderPanel, MenuItem, MenuItemDivider } from '@carbon/react';
+import { HeaderGlobalAction, HeaderPanel, InlineNotification, MenuItem, MenuItemDivider } from '@carbon/react';
 import { Menu } from '@carbon/icons-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -17,21 +17,26 @@ export function HeaderMenu() {
   const { t } = useTranslation();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
 
   function handleToggle() {
     setOpen(!open);
   }
 
-  // TODO: Handle errors and loading state
+  // shortcut: no loading state while signing out; add one if sign-out gets slow.
   async function handleLogout() {
-    await authClient.signOut({
-      fetchOptions: {
-        onSuccess: () => {
-          router.push('/login');
-          handleToggle();
-        },
-      },
-    });
+    // Better Auth resolves with `error` instead of throwing.
+    const { error } = await authClient.signOut();
+
+    if (error) {
+      setSignOutFailed(true);
+      return;
+    }
+
+    router.push('/login');
+    // The root layout renders the header from the session, and client navigation doesn't re-render it.
+    router.refresh();
+    handleToggle();
   }
 
   return (
@@ -46,6 +51,9 @@ export function HeaderMenu() {
         <Menu size={20} />
       </HeaderGlobalAction>
       <HeaderPanel expanded={open} className={styles.headerPanel}>
+        {signOutFailed && (
+          <InlineNotification hideCloseButton kind="error" title="Sign-out failed. Please try again." />
+        )}
         <ul>
           <MenuItem
             label="Support channel"

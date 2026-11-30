@@ -14,7 +14,7 @@ describe('Login page', () => {
       resolvePromiseWithData({ user: { id: 'user-id' }, session: { id: 'session-id' } }),
     );
 
-    await expect(Login()).rejects.toMatchObject({
+    await expect(Login({ searchParams: Promise.resolve({ error: undefined }) })).rejects.toMatchObject({
       digest: expect.stringMatching(/^NEXT_REDIRECT;\w+;\/flags;/),
     });
   });
@@ -22,6 +22,6 @@ describe('Login page', () => {
   it('shows the login form to a signed-out user', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(resolvePromiseWithProblem(ErrorCode.Unauthorized));
 
-    await expect(Login()).resolves.toBeTruthy();
+    await expect(Login({ searchParams: Promise.resolve({ error: undefined }) })).resolves.toBeTruthy();
   });
 });
