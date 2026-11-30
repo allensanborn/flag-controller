@@ -27,6 +27,15 @@ describe('SubmitButton', () => {
     expect(screen.getByText('Submitting...')).toBeInTheDocument();
   });
 
+  it('should render as loading when the status is pending outside a form action', () => {
+    mocks.pending = false;
+
+    render(<SubmitButton label={{ [ActionStatus.Idle]: 'Submit' }} status={ActionStatus.Pending} />);
+
+    expect(screen.getByText('Submitting...')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('should render as success', () => {
     mocks.pending = false;
 

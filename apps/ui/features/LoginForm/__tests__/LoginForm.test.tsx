@@ -116,6 +116,39 @@ describe('LoginForm', () => {
     expect(await screen.findByText('There was an error authenticating. Please try again.')).toBeInTheDocument();
   });
 
+  it('shows an error when the sign-in request returns an error', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(resolvePromiseWithData(githubConfig));
+    // Better Auth's client resolves with `{ data, error }` instead of rejecting.
+    vi.mocked(authClient.signIn.social).mockResolvedValueOnce({
+      data: null,
+      error: { status: 500, statusText: 'Internal Server Error' },
+    } as never);
+    render(
+      <TestProviders>
+        <LoginForm />
+      </TestProviders>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Login with GitHub' }));
+
+    expect(await screen.findByText('There was an error authenticating. Please try again.')).toBeInTheDocument();
+  });
+
+  it('shows a loading state while sign-in is in progress', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(resolvePromiseWithData(githubConfig));
+    vi.mocked(authClient.signIn.social).mockReturnValueOnce(new Promise(() => {}) as never);
+    render(
+      <TestProviders>
+        <LoginForm />
+      </TestProviders>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Login with GitHub' }));
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Login with GitHub' })).not.toBeInTheDocument());
+    expect(screen.getByText('Login with GitHub')).toBeInTheDocument();
+  });
+
   it('shows an error instead of an empty page when the API cannot be reached', async () => {
     vi.spyOn(global, 'fetch').mockRejectedValueOnce(new TypeError('fetch failed'));
     render(
