@@ -78,4 +78,16 @@ describe('HeaderMenu', () => {
     expect(await screen.findByText('Sign-out failed. Please try again.')).toBeInTheDocument();
     expect(router.push).not.toHaveBeenCalled();
   });
+
+  it('shows an error when the auth server cannot be reached', async () => {
+    vi.mocked(authClient.signOut).mockRejectedValueOnce(new TypeError('fetch failed'));
+
+    render(<HeaderMenu />);
+
+    await userEvent.click(screen.getByLabelText('Header menu'));
+    await userEvent.click(screen.getByText('Log out'));
+
+    expect(await screen.findByText('Sign-out failed. Please try again.')).toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+  });
 });
