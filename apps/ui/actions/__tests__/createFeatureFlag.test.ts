@@ -10,10 +10,6 @@ import resolvePromiseWithProblem from '../../test/resolvePromiseWithProblem';
 import { ActionStatus } from '../../typings/common';
 import { postFeatureFlagUrl } from '../../api/requests/postFeatureFlag';
 
-vi.mock('next/navigation', () => ({
-  redirect: () => null,
-}));
-
 describe('createFeatureFlag', () => {
   afterEach(() => {
     vi.restoreAllMocks();

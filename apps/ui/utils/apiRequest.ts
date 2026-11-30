@@ -4,8 +4,10 @@
 'use server';
 
 import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
 
 import { apiErrorFromBody, apiErrorFromTransport } from './ApiError';
+import { getSessionUrl } from '../api/requests/getSession';
 
 interface Options<B> extends Omit<RequestInit, 'body'> {
   body: B;
@@ -30,6 +32,11 @@ async function apiRequest<T, B = object>(url: string, options: Partial<Options<B
     });
   } catch (cause) {
     throw apiErrorFromTransport(cause);
+  }
+
+  // A signed-out user goes to /login. getSession maps its own 401 to null so /login can render.
+  if (response.status === 401 && url !== getSessionUrl) {
+    redirect('/login');
   }
 
   if (!response.ok) {

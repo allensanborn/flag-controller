@@ -8,10 +8,6 @@ import resolvePromiseWithData from '../../test/resolvePromiseWithData';
 import { ActionStatus } from '../../typings/common';
 import { postSegmentsUrl } from '../../api/requests/postSegments';
 
-vi.mock('next/navigation', () => ({
-  redirect: () => null,
-}));
-
 describe('createSegment', () => {
   const segment = {
     applicationId: 'applicationId',

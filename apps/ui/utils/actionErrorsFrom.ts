@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: © 2026 CVS Health and/or one of its affiliates.
 // SPDX-License-Identifier: Apache-2.0
 
+import { unstable_rethrow } from 'next/navigation';
+
 import { isApiError } from './ApiError';
 import type { ActionErrorPresentation, ActionErrors } from '../typings/common';
 
@@ -14,6 +16,9 @@ export function actionErrorsFrom<S>(
   presentation: Pick<ActionErrorPresentation, 'title'>,
   fieldMap: Record<string, keyof S & string> = {},
 ): ActionErrors<S> {
+  // Every action's catch block calls this, so a redirect() from apiRequest escapes here.
+  unstable_rethrow(error);
+
   if (!isApiError(error)) {
     return { actionError: { ...presentation, subtitle: 'Something went wrong on our end. Try again in a moment.' } };
   }

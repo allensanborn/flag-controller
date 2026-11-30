@@ -7,10 +7,6 @@ import removeApplication from '../removeApplication';
 import { ActionStatus } from '../../typings/common';
 import resolvePromiseWithData from '../../test/resolvePromiseWithData';
 
-vi.mock('next/navigation', () => ({
-  redirect: () => null,
-}));
-
 describe('removeApplication', () => {
   afterEach(() => {
     vi.restoreAllMocks();
