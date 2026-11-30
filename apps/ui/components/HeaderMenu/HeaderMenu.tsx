@@ -25,8 +25,8 @@ export function HeaderMenu() {
 
   // shortcut: no loading state while signing out; add one if sign-out gets slow.
   async function handleLogout() {
-    // Better Auth resolves with `error` instead of throwing.
-    const { error } = await authClient.signOut();
+    // Better Auth resolves with `error` for API failures but rejects when the auth server is unreachable.
+    const { error } = await authClient.signOut().catch((cause: unknown) => ({ error: cause }));
 
     if (error) {
       setSignOutFailed(true);
