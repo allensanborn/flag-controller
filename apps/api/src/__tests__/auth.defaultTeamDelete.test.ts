@@ -137,11 +137,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('deleting the default team', () 
   });
 
   it('getTeamByName does not return a soft-deleted team', async () => {
-    const [organization] = await db.select().from(organizations).where(eq(organizations.slug, 'default'));
+    // Own organization, so this test doesn't depend on the sign-in test having run first.
+    await db
+      .insert(organizations)
+      .values({ id: 'gone-org', name: 'gone-org', slug: 'gone-org', createdAt: new Date() });
     await db.insert(teams).values({
       id: 'gone-team',
       name: 'gone',
-      organizationId: organization.id,
+      organizationId: 'gone-org',
       createdAt: new Date(),
       deletedAt: new Date(),
     });
