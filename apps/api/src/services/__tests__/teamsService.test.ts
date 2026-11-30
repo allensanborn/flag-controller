@@ -224,6 +224,20 @@ describe('createTeamsService', () => {
       });
       expect(mockRepositories.teamsRepository.softDeleteById).not.toHaveBeenCalled();
     });
+
+    it('throws UnprocessableError when team is the default team', async () => {
+      vi.mocked(mockRepositories.teamsRepository.findById).mockResolvedValue({ ...team, name: 'default' });
+      vi.mocked(mockRepositories.applicationsRepository.list).mockResolvedValue([]);
+      vi.mocked(mockRepositories.teamsRepository.count).mockResolvedValue(2);
+
+      await expect(service.deleteTeam('team-1', 'user-1')).rejects.toMatchObject({
+        name: UnprocessableError.name,
+        context: { teamId: 'team-1', rule: TeamDeleteErrorCode.DefaultTeam },
+      });
+      await expect(service.deleteTeam('team-1', 'user-1', true)).rejects.toThrow(UnprocessableError);
+      expect(mockRepositories.teamsRepository.softDeleteById).not.toHaveBeenCalled();
+      expect(mockRepositories.teamsRepository.hardDeleteById).not.toHaveBeenCalled();
+    });
   });
 
   describe('getTeamByName', () => {

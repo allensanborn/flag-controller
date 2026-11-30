@@ -141,7 +141,7 @@ describe('teamsRepository', () => {
   });
 
   describe('getByName', () => {
-    it('gets by name', async () => {
+    it('gets a live (not soft-deleted) team by name', async () => {
       const team = { id: 'id', name: 'team-1' };
       const [db, methods] = mockDb();
       const teamsRepository = createTeamsRepository(db);
@@ -150,7 +150,7 @@ describe('teamsRepository', () => {
 
       await teamsRepository.getByName(team.name);
 
-      expect(methods.where).toHaveBeenCalledExactlyOnceWith(eq(teams.name, team.name));
+      expect(methods.where).toHaveBeenCalledExactlyOnceWith(and(eq(teams.name, team.name), isNull(teams.deletedAt)));
     });
 
     it('throws when team is not found', async () => {
@@ -161,7 +161,7 @@ describe('teamsRepository', () => {
       methods.limit.mockResolvedValueOnce([]);
 
       await expect(teamsRepository.getByName(teamName)).rejects.toThrow(NotFoundError);
-      expect(methods.where).toHaveBeenCalledExactlyOnceWith(eq(teams.name, teamName));
+      expect(methods.where).toHaveBeenCalledExactlyOnceWith(and(eq(teams.name, teamName), isNull(teams.deletedAt)));
     });
   });
 

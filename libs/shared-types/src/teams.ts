@@ -29,4 +29,5 @@ export enum TeamCreateErrorCode {
 export enum TeamDeleteErrorCode {
   HasApplications = 'team_has_applications',
   LastTeam = 'cannot_delete_last_team',
+  DefaultTeam = 'cannot_delete_default_team',
 }
