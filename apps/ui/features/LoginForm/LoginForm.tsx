@@ -56,10 +56,14 @@ export function LoginForm({ className, signInError }: LoginFormProps) {
       const callbackURL = new URL('/flags', window.location.origin).toString();
       const errorCallbackURL = new URL('/login', window.location.origin).toString();
 
-      if (provider.kind === 'oidc') {
-        await authClient.signIn.sso({ providerId: provider.id, callbackURL, errorCallbackURL });
-      } else {
-        await authClient.signIn.social({ provider: provider.id, callbackURL, errorCallbackURL });
+      // Better Auth resolves with `error` instead of throwing.
+      const { error } =
+        provider.kind === 'oidc'
+          ? await authClient.signIn.sso({ providerId: provider.id, callbackURL, errorCallbackURL })
+          : await authClient.signIn.social({ provider: provider.id, callbackURL, errorCallbackURL });
+
+      if (error) {
+        setSubmitStatus(ActionStatus.Error);
       }
     } catch (_error) {
       setSubmitStatus(ActionStatus.Error);

@@ -81,7 +81,8 @@ export function SubmitButton({
     );
   }
 
-  if (formStatus.pending) {
+  // `status` covers forms that submit through `onSubmit` instead of a form action.
+  if (formStatus.pending || status === ActionStatus.Pending) {
     return (
       <InlineLoading
         className={classNames(
