@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: © 2026 CVS Health and/or one of its affiliates.
 // SPDX-License-Identifier: Apache-2.0
 
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import type { DbOrTx } from '../types/db.js';
-import { organizations } from 'db/schema/auth.js';
+import { members, organizations } from 'db/schema/auth.js';
 
 export type OrganizationSelect = typeof organizations.$inferSelect;
 export type OrganizationsRepository = ReturnType<typeof createOrganizationsRepository>;
@@ -19,6 +19,15 @@ function createOrganizationsRepository(db: DbOrTx) {
         .limit(1);
 
       return organization;
+    },
+    hasMember: async (organizationId: string, userId: string) => {
+      const [member] = await db
+        .select({ id: members.id })
+        .from(members)
+        .where(and(eq(members.organizationId, organizationId), eq(members.userId, userId)))
+        .limit(1);
+
+      return Boolean(member);
     },
   };
 }

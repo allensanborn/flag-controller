@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { ActionType, SubjectType, TeamCreateErrorCode } from 'shared-types';
+import { Client } from 'pg';
 import { APIError } from 'better-auth/api';
 import { sso } from '@better-auth/sso';
 import { isPublicRoutableHost } from '@better-auth/core/utils/host';
@@ -24,7 +25,7 @@ import { SYSTEM } from './constants/common.js';
 import { createProvisionSsoUser, createResolveSsoUser } from 'utils/ssoUser.js';
 import { createWithTransaction } from 'utils/withTransaction.js';
 import { getAuthConfig, type SsoConfig } from './utils/getAuthConfig.js';
-import { pool } from './plugins/drizzle.js';
+import { connectionSettings, pool } from './plugins/drizzle.js';
 
 type HookParameters<T extends keyof NonNullable<OrganizationOptions['organizationHooks']>> = Parameters<
   NonNullable<NonNullable<OrganizationOptions['organizationHooks']>[T]>
@@ -126,6 +127,63 @@ async function addUserToDefaultTeam(userId: string, repositories: ReturnType<typ
   await teamService.addMembers(defaultTeam.id, [userId], userId);
 }
 
+/** Creates the default organization, and through the organization plugin its default team, with the user as owner. */
+async function createDefaultOrganization(
+  userId: string,
+  repositories: ReturnType<typeof createRepositories>,
+): Promise<{ id: string }> {
+  // Serializes concurrent very-first sign-ins, across API instances too: the loser waits until the
+  // organization, its owner and the default team all exist (createOrganization is not one transaction).
+  // A dedicated connection, not a pool one, so waiters can't exhaust the pool the winner needs.
+  const client = new Client(connectionSettings);
+  await client.connect();
+
+  try {
+    await client.query('select pg_advisory_lock(hashtext($1))', [`organization:${DEFAULT_ORGANIZATION.slug}`]);
+    const organization = await repositories.organizationsRepository.getBySlug(DEFAULT_ORGANIZATION.slug);
+    if (organization) {
+      return organization;
+    }
+
+    return await auth.api.createOrganization({
+      body: {
+        name: DEFAULT_ORGANIZATION.name,
+        slug: DEFAULT_ORGANIZATION.slug,
+        userId,
+      },
+    });
+  } finally {
+    // Closing the session releases the advisory lock.
+    await client.end();
+  }
+}
+
+/**
+ * Puts the user in the default organization and its default team, creating both for the very first
+ * user. Runs on every sign-in and each step is a no-op once done, so a failure on one sign-in is
+ * repaired by the next one instead of leaving the user signed in without memberships.
+ */
+async function ensureDefaultMembership(userId: string): Promise<{ id: string }> {
+  const repositories = createRepositories(db);
+  const organization =
+    (await repositories.organizationsRepository.getBySlug(DEFAULT_ORGANIZATION.slug)) ??
+    (await createDefaultOrganization(userId, repositories));
+
+  if (!(await repositories.organizationsRepository.hasMember(organization.id, userId))) {
+    await auth.api.addMember({
+      body: {
+        organizationId: organization.id,
+        role: 'member',
+        userId,
+      },
+    });
+  }
+  // Idempotent: teamsRepository.addMember returns the existing row.
+  await addUserToDefaultTeam(userId, repositories);
+
+  return organization;
+}
+
 export const auth = betterAuth({
   // The SSO plugin's resolveUser requires native transactions; after-hooks still run post-commit.
   database: drizzleAdapter(db, { provider: 'pg', usePlural: true, schema, transaction: true }),
@@ -137,60 +195,17 @@ export const auth = betterAuth({
   databaseHooks: {
     session: {
       create: {
+        // Membership is provisioned here rather than in user.create.after: Better Auth runs that hook
+        // once, after the user row commits, so a single failure there was never retried.
         before: async (session) => {
-          const repositories = createRepositories(db);
-          const organizationService = createServices(repositories, withTransaction).organizationsService;
-          const organization = await organizationService.getBySlug(DEFAULT_ORGANIZATION.slug);
+          const organization = await ensureDefaultMembership(session.userId);
 
           return {
             data: {
               ...session,
-              activeOrganizationId: organization ? organization.id : null,
+              activeOrganizationId: organization.id,
             },
           };
-        },
-        // The SSO callback creates a user and their session in one transaction, so the first
-        // user's session is created before user.create.after has made the default organization.
-        after: async (session, ctx) => {
-          if (session.activeOrganizationId || !ctx) {
-            return;
-          }
-          const organization = await ctx.context.adapter.findOne<{ id: string }>({
-            model: 'organization',
-            where: [{ field: 'slug', value: DEFAULT_ORGANIZATION.slug }],
-          });
-          if (organization) {
-            await ctx.context.internalAdapter.updateSession(session.token, { activeOrganizationId: organization.id });
-          }
-        },
-      },
-    },
-    user: {
-      create: {
-        after: async (user) => {
-          const repositories = createRepositories(db);
-          const organizationService = createServices(repositories, withTransaction).organizationsService;
-          const organization = await organizationService.getBySlug(DEFAULT_ORGANIZATION.slug);
-
-          if (organization) {
-            await auth.api.addMember({
-              body: {
-                organizationId: organization.id,
-                role: 'member',
-                userId: user.id,
-              },
-            });
-            await addUserToDefaultTeam(user.id, repositories);
-          } else {
-            // Creates the default organization and team of the same name
-            await auth.api.createOrganization({
-              body: {
-                name: DEFAULT_ORGANIZATION.name,
-                slug: DEFAULT_ORGANIZATION.slug,
-                userId: user.id,
-              },
-            });
-          }
         },
       },
     },
