@@ -113,11 +113,7 @@ describe('auth database hooks', () => {
     });
 
     it('creates the default organization with the first user as owner, under an advisory lock', async () => {
-      getBySlug
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(null)
-        .mockResolvedValue(defaultOrganization);
+      getBySlug.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValue(defaultOrganization);
       findByName.mockResolvedValue(defaultTeam);
       hasMember.mockResolvedValue(true);
 
@@ -137,6 +133,32 @@ describe('auth database hooks', () => {
       expect(auth.api.createTeam).not.toHaveBeenCalled();
       expect(mocks.lockClient.end).toHaveBeenCalledOnce();
       expect(auth.api.addMember).not.toHaveBeenCalled();
+    });
+
+    it('restores a soft-deleted default team instead of using it or creating another', async () => {
+      const deletedTeam = { ...defaultTeam, deletedAt: new Date() };
+      getBySlug.mockResolvedValue(defaultOrganization);
+      findByName.mockResolvedValueOnce(deletedTeam).mockResolvedValueOnce(deletedTeam).mockResolvedValue(defaultTeam);
+      hasMember.mockResolvedValue(true);
+
+      const result = await hooks.session.create.before(session);
+
+      expect(result).toEqual({ data: { ...session, activeOrganizationId: 'org-1' } });
+      expect(mockRepositories.teamsRepository.restoreById).toHaveBeenCalledExactlyOnceWith('team-1');
+      expect(auth.api.createTeam).not.toHaveBeenCalled();
+      expect(auth.api.createOrganization).not.toHaveBeenCalled();
+      expect(mocks.lockClient.end).toHaveBeenCalledOnce();
+      expect(addTeamMember).toHaveBeenCalledExactlyOnceWith('team-1', session.userId);
+    });
+
+    it('takes the lock when the default team is soft-deleted', async () => {
+      getBySlug.mockResolvedValue(defaultOrganization);
+      findByName.mockResolvedValue({ ...defaultTeam, deletedAt: new Date() });
+
+      await expect(hooks.session.create.before(session)).rejects.toThrow(
+        'Default organization bootstrap did not create the organization and team',
+      );
+      expect(mocks.lockClient.connect).toHaveBeenCalledOnce();
     });
 
     it('recreates a missing default team under the existing organization', async () => {

@@ -92,18 +92,27 @@ export async function afterCreateTeam({ team, user }: HookParameters<'afterCreat
 type Repositories = ReturnType<typeof createRepositories>;
 type DefaultOrganizationAndTeam = { organization: { id: string }; team: { id: string } };
 
-/** The default organization and its default team, or null until both exist. */
-async function findDefaultOrganizationAndTeam(repositories: Repositories): Promise<DefaultOrganizationAndTeam | null> {
+async function lookUpDefaultOrganizationAndTeam(repositories: Repositories) {
   const organization = await repositories.organizationsRepository.getBySlug(DEFAULT_ORGANIZATION.slug);
-  const team =
-    organization && (await repositories.teamsRepository.findByName(organization.id, DEFAULT_ORGANIZATION.slug));
+  // findByName also returns a soft-deleted team; its row keeps the name, so it can't be re-created.
+  const team = organization
+    ? await repositories.teamsRepository.findByName(organization.id, DEFAULT_ORGANIZATION.slug)
+    : null;
 
-  return organization && team ? { organization, team } : null;
+  return { organization, team };
+}
+
+/** The default organization and its live default team, or null until both exist. */
+async function findDefaultOrganizationAndTeam(repositories: Repositories): Promise<DefaultOrganizationAndTeam | null> {
+  const { organization, team } = await lookUpDefaultOrganizationAndTeam(repositories);
+
+  return organization && team && !team.deletedAt ? { organization, team } : null;
 }
 
 /**
- * Creates whatever is missing of the default organization and team: both for the very first user (who
- * becomes owner), or just the team when an earlier createOrganization failed after the organization insert.
+ * Creates or repairs whatever is missing of the default organization and team: both for the very first
+ * user (who becomes owner), just the team when an earlier createOrganization failed after the organization
+ * insert, or restores the team when it was soft-deleted (keeping its id and members).
  */
 async function bootstrapDefaultOrganization(
   userId: string,
@@ -117,13 +126,14 @@ async function bootstrapDefaultOrganization(
 
   try {
     await client.query('select pg_advisory_lock(hashtext($1))', [`organization:${DEFAULT_ORGANIZATION.slug}`]);
-    const existing = await findDefaultOrganizationAndTeam(repositories);
-    if (existing) {
-      return existing;
+    const { organization, team } = await lookUpDefaultOrganizationAndTeam(repositories);
+    if (organization && team && !team.deletedAt) {
+      return { organization, team };
     }
 
-    const organization = await repositories.organizationsRepository.getBySlug(DEFAULT_ORGANIZATION.slug);
-    if (organization) {
+    if (organization && team) {
+      await repositories.teamsRepository.restoreById(team.id);
+    } else if (organization) {
       await auth.api.createTeam({ body: { name: DEFAULT_ORGANIZATION.slug, organizationId: organization.id } });
     } else {
       // Also creates the default team of the same name, with the user in it.
