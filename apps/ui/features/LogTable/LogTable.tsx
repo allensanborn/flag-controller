@@ -3,6 +3,7 @@
 
 'use client';
 
+import NextLink from 'next/link';
 import { AssessmentUsed, DesignResearch, FaceVeryDissatisfied } from '@carbon/pictograms-react';
 import { Scope } from 'shared-types';
 import { useSearchParams } from 'next/navigation';
@@ -11,6 +12,7 @@ import useGetAuditLogQuery from '../../api/queries/useGetAuditLogQuery';
 import {
   DataTable,
   type DataTableSortState,
+  Link,
   Pagination,
   Table,
   TableBody,
@@ -23,7 +25,6 @@ import {
   TableToolbarContent,
   TableToolbarSearch,
 } from '../../components/Carbon';
-import Link from 'next/link';
 import parseAuditLogResponse from '../../utils/parseAuditLogResponse';
 import parseLogFiltersSearchParams from '../../utils/parseLogFiltersSearchParams';
 import styles from './LogTable.module.scss';
@@ -56,7 +57,11 @@ export function LogTable() {
   const noLogsFoundCopy =
     tableParams.scope === Scope.Me ? (
       <>
-        Search <Link href={`/logs?${updateSearchParams(searchParams, [['scope', Scope.All]])}`}>All logs</Link> instead
+        Search{' '}
+        <Link as={NextLink} href={`/logs?${updateSearchParams(searchParams, [['scope', Scope.All]])}`}>
+          All logs
+        </Link>{' '}
+        instead
       </>
     ) : (
       'Try adjusting your search to find what you’re looking for.'
