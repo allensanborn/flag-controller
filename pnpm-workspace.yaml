@@ -23,6 +23,7 @@ overrides:
   image-size: 2.0.3
   "@codemirror/view": 6.43.13
   tinypool: ^2.1.2
+  cross-spawn: 7.1.0
 
 allowBuilds:
   "@carbon/charts": false
