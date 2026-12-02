@@ -4,7 +4,7 @@ packages:
 overrides:
   ws: ^8.17.1
   braces: ^3.0.3
-  minimatch: 10.2.6
+  minimatch: 11.0.8
   postcss: 8.5.23
   esbuild: 0.28.1
   proxy-addr: 2.0.8
@@ -24,6 +24,7 @@ overrides:
   "@codemirror/view": 6.43.13
   tinypool: ^2.1.2
   cross-spawn: 7.1.0
+  glob: 14.0.6
 
 allowBuilds:
   "@carbon/charts": false
