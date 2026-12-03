@@ -10,10 +10,10 @@ import { NotFoundError } from '../errors/AppError.js';
 
 export type EnvironmentsService = ReturnType<typeof createEnvironmentsService>;
 
-function createEnvironmentsService({ repositories, assertCanWrite }: ServiceDependencies) {
+function createEnvironmentsService({ repositories, services }: ServiceDependencies<'environmentsService'>) {
   return {
     createEnvironment: async (payload: EnvironmentInsert, actorId: string) => {
-      await assertCanWrite(actorId, 'application', payload.applicationId);
+      await services.authorizationService.assertCanWrite(actorId, 'application', payload.applicationId);
 
       return repositories.environmentsRepository.create(payload);
     },
@@ -60,7 +60,7 @@ function createEnvironmentsService({ repositories, assertCanWrite }: ServiceDepe
     },
 
     updateEnvironment: async (id: string, payload: Partial<EnvironmentInsert>, actorId: string) => {
-      await assertCanWrite(actorId, 'environment', id);
+      await services.authorizationService.assertCanWrite(actorId, 'environment', id);
 
       const environment = await repositories.environmentsRepository.updateById(id, payload);
       if (!environment) {
@@ -74,7 +74,7 @@ function createEnvironmentsService({ repositories, assertCanWrite }: ServiceDepe
     },
 
     deleteEnvironment: async (id: string, actorId: string) => {
-      await assertCanWrite(actorId, 'environment', id);
+      await services.authorizationService.assertCanWrite(actorId, 'environment', id);
 
       const result = await repositories.environmentsRepository.hardDeleteById(id);
       if (!result) {

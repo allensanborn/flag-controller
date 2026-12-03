@@ -34,7 +34,7 @@ import type { ServiceDependencies } from '../types/services.js';
 
 export type FlagdService = ReturnType<typeof createFlagdService>;
 
-function createFlagdService({ repositories }: ServiceDependencies) {
+function createFlagdService({ repositories }: ServiceDependencies<'flagdService'>) {
   return {
     getFlagdConfiguration: async (): Promise<FlagdFlagConfiguration> => {
       try {

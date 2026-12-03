@@ -16,7 +16,11 @@ import type { ServiceDependencies, ServiceListParams } from '../types/services.j
 
 export type VariationsService = ReturnType<typeof createVariationsService>;
 
-function createVariationsService({ repositories, withTransaction, assertCanWrite }: ServiceDependencies) {
+function createVariationsService({
+  repositories,
+  withTransaction,
+  services,
+}: ServiceDependencies<'variationsService'>) {
   const service = {
     listVariations: async (params: ServiceListParams<FlagVariationsSelect, FlagVariationsListFilters>) => {
       const [variationsResults, countResult] = await Promise.all([
@@ -44,14 +48,14 @@ function createVariationsService({ repositories, withTransaction, assertCanWrite
     },
 
     createVariation: async (payload: FlagVariationsCreate, actorId: string) => {
-      await assertCanWrite(actorId, 'featureFlag', payload.flagId);
+      await services.authorizationService.assertCanWrite(actorId, 'featureFlag', payload.flagId);
 
       return withTransaction((repos) => createVariationInTx(repos, payload, actorId));
     },
 
     createManyVariations: async (payload: FlagVariationsCreate[], actorId: string) => {
       const flagIds = [...new Set(payload.map((v) => v.flagId))];
-      await assertCanWrite(actorId, 'featureFlag', flagIds);
+      await services.authorizationService.assertCanWrite(actorId, 'featureFlag', flagIds);
 
       return withTransaction(async (repos) => {
         const results = [];
@@ -63,7 +67,7 @@ function createVariationsService({ repositories, withTransaction, assertCanWrite
     },
 
     updateVariation: async (id: string, payload: FlagVariationsUpdate, actorId: string) => {
-      await assertCanWrite(actorId, 'variation', id);
+      await services.authorizationService.assertCanWrite(actorId, 'variation', id);
 
       return withTransaction((repos) => updateVariationInTx(repos, id, payload, actorId));
     },
@@ -73,7 +77,7 @@ function createVariationsService({ repositories, withTransaction, assertCanWrite
       actorId: string,
     ) => {
       const ids = payload.map((v) => v.id);
-      await assertCanWrite(actorId, 'variation', ids);
+      await services.authorizationService.assertCanWrite(actorId, 'variation', ids);
 
       return withTransaction(async (repos) => {
         const results = [];
@@ -85,13 +89,13 @@ function createVariationsService({ repositories, withTransaction, assertCanWrite
     },
 
     deleteVariation: async (id: string, actorId: string) => {
-      await assertCanWrite(actorId, 'variation', id);
+      await services.authorizationService.assertCanWrite(actorId, 'variation', id);
 
       return withTransaction((repos) => deleteVariationInTx(repos, id, actorId));
     },
 
     deleteManyVariations: async (ids: string[], actorId: string) => {
-      await assertCanWrite(actorId, 'variation', ids);
+      await services.authorizationService.assertCanWrite(actorId, 'variation', ids);
 
       return withTransaction(async (repos) => {
         const results = [];

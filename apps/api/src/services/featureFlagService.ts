@@ -10,7 +10,6 @@ import type {
   FeatureFlagsUpdate,
 } from 'repositories/featureFlagsRepository.js';
 import buildListResult from 'utils/buildListResult.js';
-import type { FlagEnvironmentsService } from 'services/flagEnvironmentsService.js';
 import type { ServiceDependencies, ServiceListParams } from '../types/services.js';
 import validateVariationValuesByFeatureFlagType from 'utils/validateVariationValuesByFeatureFlagType.js';
 import { NotFoundError, ValidationError } from '../errors/AppError.js';
@@ -23,10 +22,6 @@ type FeatureFlagWithEnvironments = FeatureFlagsJoined & {
 interface ListFeatureFlagsFilters extends FeatureFlagsListFilters {
   enabled?: boolean;
   environmentKeys?: EnvironmentKey[];
-}
-
-interface FeatureFlagServiceDependencies extends ServiceDependencies {
-  flagEnvironmentsService: FlagEnvironmentsService;
 }
 
 export interface CreateFeatureFlagPayload {
@@ -43,9 +38,8 @@ export interface CreateFeatureFlagPayload {
 function createFeatureFlagService({
   repositories,
   withTransaction,
-  flagEnvironmentsService,
-  assertCanWrite,
-}: FeatureFlagServiceDependencies) {
+  services,
+}: ServiceDependencies<'featureFlagService'>) {
   if (!withTransaction) {
     throw new Error('featureFlagService requires withTransaction');
   }
@@ -121,7 +115,7 @@ function createFeatureFlagService({
 
   return {
     createFeatureFlag: async (payload: CreateFeatureFlagPayload) => {
-      await assertCanWrite(payload.actor.id, 'application', payload.applicationId);
+      await services.authorizationService.assertCanWrite(payload.actor.id, 'application', payload.applicationId);
 
       if (Object.keys(payload.variations).length === 0) {
         throw new ValidationError({
@@ -175,7 +169,7 @@ function createFeatureFlagService({
           });
         }
 
-        const flagEnvironments = await flagEnvironmentsService.provisionForFlag(
+        const flagEnvironments = await services.flagEnvironmentsService.provisionForFlag(
           { applicationId: payload.applicationId, flagId: flag.id, defaultServeId, enabled: payload.enabled },
           repos,
         );
@@ -241,7 +235,7 @@ function createFeatureFlagService({
     },
 
     updateFeatureFlag: async (flagId: string, payload: FeatureFlagsUpdate, userId: string) => {
-      await assertCanWrite(userId, 'featureFlag', flagId);
+      await services.authorizationService.assertCanWrite(userId, 'featureFlag', flagId);
 
       const featureFlag = await repositories.featureFlagsRepository.getById(flagId);
 

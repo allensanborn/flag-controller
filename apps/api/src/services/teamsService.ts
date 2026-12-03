@@ -17,10 +17,10 @@ interface ListTeamsWith extends With {
 
 export type TeamsService = ReturnType<typeof createTeamsService>;
 
-function createTeamsService({ repositories, assertCanWrite, withTransaction }: ServiceDependencies) {
+function createTeamsService({ repositories, services, withTransaction }: ServiceDependencies<'teamsService'>) {
   return {
     addMembers: async (teamId: string, userIds: string[], actorUserId: string) => {
-      await assertCanWrite(actorUserId, 'team', teamId);
+      await services.authorizationService.assertCanWrite(actorUserId, 'team', teamId);
 
       const uniqueUserIds = [...new Set(userIds)];
 
@@ -34,7 +34,7 @@ function createTeamsService({ repositories, assertCanWrite, withTransaction }: S
       });
     },
     removeMember: async (teamId: string, userId: string, actorUserId: string) => {
-      await assertCanWrite(actorUserId, 'team', teamId);
+      await services.authorizationService.assertCanWrite(actorUserId, 'team', teamId);
 
       const removed = await repositories.teamsRepository.removeMember(teamId, userId);
       if (!removed) {
@@ -157,7 +157,7 @@ function createTeamsService({ repositories, assertCanWrite, withTransaction }: S
       };
     },
     deleteTeam: async (teamId: string, userId: string, hard = false) => {
-      await assertCanWrite(userId, 'team', teamId);
+      await services.authorizationService.assertCanWrite(userId, 'team', teamId);
 
       const team = await repositories.teamsRepository.findById(teamId);
       if (!team) {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { ApplicationsService } from 'services/applicationsService.js';
-import type { AssertCanWrite, AuthorizationService } from 'services/authorizationService.js';
+import type { AuthorizationService } from 'services/authorizationService.js';
 import type { EnvironmentsService } from 'services/environmentsService.js';
 import type { FeatureFlagService } from 'services/featureFlagService.js';
 import type { Filters, Sort, With } from './common.js';
@@ -34,10 +34,10 @@ export interface ServiceOptions<W = With> {
   with?: W;
 }
 
-export interface ServiceDependencies {
+export interface ServiceDependencies<S extends keyof Services> {
   repositories: Repositories;
+  services: Omit<Services, S>;
   withTransaction: WithTransaction;
-  assertCanWrite: AssertCanWrite;
 }
 
 export interface Services {

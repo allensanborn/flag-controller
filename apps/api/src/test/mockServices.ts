@@ -3,19 +3,7 @@
 
 import { vi } from 'vitest';
 
-import createApplicationsService from 'services/applicationsService.js';
-import createAuthorizationService from 'services/authorizationService.js';
-import createEnvironmentsService from 'services/environmentsService.js';
-import createFeatureFlagService from 'services/featureFlagService.js';
-import createFlagEnvironmentsService from 'services/flagEnvironmentsService.js';
-import createFlagdService from 'services/flagdService.js';
-import createLogsService from 'services/logsService.js';
-import createOrganizationsService from 'services/organizationsService.js';
-import createRulesService from 'services/rulesService.js';
-import createSegmentsService from 'services/segmentsService.js';
-import createTeamsService from 'services/teamsService.js';
-import createUsersService from 'services/usersService.js';
-import createVariationsService from 'services/variationsService.js';
+import createServices from 'utils/createServices.js';
 import type { MockedMethods } from '../types/tests.js';
 import { createMockWithTransaction, createRepositoryMocks } from './mockRepositories.js';
 
@@ -31,33 +19,26 @@ function mockService<R extends object>(repository: R): MockedMethods<R> {
 
 const repositoryMocks = createRepositoryMocks();
 const noopWithTransaction = createMockWithTransaction(repositoryMocks);
-const flagEnvironmentsServiceForMocks = createFlagEnvironmentsService({
-  repositories: repositoryMocks,
-  withTransaction: noopWithTransaction,
-  assertCanWrite: vi.fn(),
-});
-const serviceConfig = { repositories: repositoryMocks, withTransaction: noopWithTransaction, assertCanWrite: vi.fn() };
 
-export const createServiceMocks = () => ({
-  applications: mockService(createApplicationsService(serviceConfig)),
-  authorization: mockService(createAuthorizationService(serviceConfig)),
-  environments: mockService(createEnvironmentsService(serviceConfig)),
-  featureFlags: mockService(
-    createFeatureFlagService({
-      ...serviceConfig,
-      flagEnvironmentsService: flagEnvironmentsServiceForMocks,
-    }),
-  ),
-  flagEnvironments: mockService(flagEnvironmentsServiceForMocks),
-  flagd: mockService(createFlagdService(serviceConfig)),
-  logs: mockService(createLogsService(serviceConfig)),
-  organizations: mockService(createOrganizationsService(serviceConfig)),
-  rules: mockService(createRulesService(serviceConfig)),
-  segments: mockService(createSegmentsService(serviceConfig)),
-  teams: mockService(createTeamsService(serviceConfig)),
-  users: mockService(createUsersService(serviceConfig)),
-  variations: mockService(createVariationsService(serviceConfig)),
-});
+export const createServiceMocks = () => {
+  const services = createServices(repositoryMocks, noopWithTransaction);
+
+  return {
+    applications: mockService(services.applicationsService),
+    authorization: mockService(services.authorizationService),
+    environments: mockService(services.environmentsService),
+    featureFlags: mockService(services.featureFlagService),
+    flagEnvironments: mockService(services.flagEnvironmentsService),
+    flagd: mockService(services.flagdService),
+    logs: mockService(services.logsService),
+    organizations: mockService(services.organizationsService),
+    rules: mockService(services.rulesService),
+    segments: mockService(services.segmentsService),
+    teams: mockService(services.teamsService),
+    users: mockService(services.usersService),
+    variations: mockService(services.variationsService),
+  };
+};
 
 type ServiceMocks = ReturnType<typeof createServiceMocks>;
 

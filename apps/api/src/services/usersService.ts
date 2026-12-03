@@ -8,7 +8,7 @@ import type { ListUsersFilters } from 'repositories/usersRepository.js';
 
 export type UsersService = ReturnType<typeof createUsersService>;
 
-function createUsersService({ repositories }: ServiceDependencies) {
+function createUsersService({ repositories }: ServiceDependencies<'usersService'>) {
   return {
     listUsers: async (params: ServiceListParams<typeof users.$inferSelect, ListUsersFilters>) => {
       const [usersResult, countResult] = await Promise.all([

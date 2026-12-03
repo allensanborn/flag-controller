@@ -49,11 +49,11 @@ type UpdateRulePayload = UpdateFeatureFlagRuleInput | UpdateSegmentRuleInput;
 type UpdateRuleData = Omit<UpdateRulePayload, 'serve'>;
 type UpdateFeatureFlagRuleData = Omit<UpdateFeatureFlagRuleInput, 'serve'>;
 
-function createRulesService({ repositories, withTransaction, assertCanWrite }: ServiceDependencies) {
+function createRulesService({ repositories, withTransaction, services }: ServiceDependencies<'rulesService'>) {
   const service = {
     createRule: async (payload: CreateRulePayload, actorId: string) => {
       validateRuleConditions(payload.conditions);
-      await preAuthorizeCreate(assertCanWrite, actorId, payload);
+      await preAuthorizeCreate(services.authorizationService.assertCanWrite, actorId, payload);
 
       return withTransaction((repos) => createRuleInTx(repos, payload, actorId));
     },
@@ -65,19 +65,21 @@ function createRulesService({ repositories, withTransaction, assertCanWrite }: S
 
       // Authorize every referenced id across the batch upfront so a partially-authorized batch
       // can never commit some items before rejecting a later one.
-      await assertCanWrite(actorId, 'environment', [...new Set(payload.map((r) => r.environmentId))]);
+      await services.authorizationService.assertCanWrite(actorId, 'environment', [
+        ...new Set(payload.map((r) => r.environmentId)),
+      ]);
 
       const segmentIds = [...new Set(payload.filter(isCreateSegmentRule).map((r) => r.segmentId))];
-      if (segmentIds.length) await assertCanWrite(actorId, 'segment', segmentIds);
+      if (segmentIds.length) await services.authorizationService.assertCanWrite(actorId, 'segment', segmentIds);
 
       const flagRules = payload.filter(isCreateFeatureFlagRule);
       const flagIds = [...new Set(flagRules.map((r) => r.flagId))];
-      if (flagIds.length) await assertCanWrite(actorId, 'featureFlag', flagIds);
+      if (flagIds.length) await services.authorizationService.assertCanWrite(actorId, 'featureFlag', flagIds);
 
       const variationIds = [
         ...new Set(flagRules.map((r) => r.serveVariationId).filter((id): id is string => Boolean(id))),
       ];
-      if (variationIds.length) await assertCanWrite(actorId, 'variation', variationIds);
+      if (variationIds.length) await services.authorizationService.assertCanWrite(actorId, 'variation', variationIds);
 
       return withTransaction(async (repos) => {
         const rules = [];
@@ -129,7 +131,7 @@ function createRulesService({ repositories, withTransaction, assertCanWrite }: S
         validateRuleConditions(rule.conditions, `${index}.conditions`);
       });
 
-      await assertCanWrite(
+      await services.authorizationService.assertCanWrite(
         actorId,
         'rule',
         payload.map((p) => p.id),
@@ -145,7 +147,7 @@ function createRulesService({ repositories, withTransaction, assertCanWrite }: S
     },
 
     deleteMany: async (ids: string[], actorId: string) => {
-      await assertCanWrite(actorId, 'rule', ids);
+      await services.authorizationService.assertCanWrite(actorId, 'rule', ids);
 
       return withTransaction(async (repos) => {
         const rules = await repos.rulesRepository.hardDeleteMany(ids);
@@ -189,7 +191,7 @@ function createRulesService({ repositories, withTransaction, assertCanWrite }: S
 
     updateRule: async (id: string, payload: UpdateRulePayload, actorId: string) => {
       validateRuleConditions(payload.conditions);
-      await assertCanWrite(actorId, 'rule', id);
+      await services.authorizationService.assertCanWrite(actorId, 'rule', id);
 
       return withTransaction((repos) => updateRuleInTx(repos, id, payload, actorId));
     },

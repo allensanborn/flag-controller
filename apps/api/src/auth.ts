@@ -15,16 +15,16 @@ import { organization, type OrganizationOptions } from 'better-auth/plugins';
 import { organizationPluginOptions } from 'shared-constants';
 
 import * as schema from './db/schema/auth.js';
-import createOrganizationsService from 'services/organizationsService.js';
 import createRepositories from 'utils/createRepositories.js';
+import createServices from 'utils/createServices.js';
 import createTeamsService from 'services/teamsService.js';
-import { getAuthConfig, type SsoConfig } from './utils/getAuthConfig.js';
 import getCorsOrigins from './utils/getCorsOrigins.js';
 import normalizeTeamName from 'utils/normalizeTeamName.js';
 import { DEFAULT_ORGANIZATION } from './constants/organizations.js';
 import { SYSTEM } from './constants/common.js';
-import { createWithTransaction } from 'utils/withTransaction.js';
 import { createProvisionSsoUser, createResolveSsoUser } from 'utils/ssoUser.js';
+import { createWithTransaction } from 'utils/withTransaction.js';
+import { getAuthConfig, type SsoConfig } from './utils/getAuthConfig.js';
 import { poolSettings } from './plugins/drizzle.js';
 
 type HookParameters<T extends keyof NonNullable<OrganizationOptions['organizationHooks']>> = Parameters<
@@ -117,11 +117,12 @@ export async function afterCreateTeam({ team, user }: HookParameters<'afterCreat
 }
 
 async function addUserToDefaultTeam(userId: string, repositories: ReturnType<typeof createRepositories>) {
+  const { teamsService: _teamsService, ...services } = createServices(repositories, withTransaction);
   const teamService = createTeamsService({
     repositories,
     withTransaction,
     // No caller to authorize against here; see hooks below. Don't reuse this instance elsewhere.
-    assertCanWrite: () => Promise.resolve(),
+    services: { ...services, authorizationService: { assertCanWrite: () => Promise.resolve() } },
   });
   const defaultTeam = await teamService.getTeamByName(DEFAULT_ORGANIZATION.slug);
   await teamService.addMembers(defaultTeam.id, [userId], userId);
@@ -140,16 +141,7 @@ export const auth = betterAuth({
       create: {
         before: async (session) => {
           const repositories = createRepositories(db);
-          const organizationService = createOrganizationsService({
-            repositories,
-            withTransaction,
-            // This runs inside a better-auth database hook, before the request has an
-            // authenticated user we can attribute the write to. The organization lookup happens
-            // as part of provisioning the session itself, so there is no caller to authorize
-            // against; the injected `assertCanWrite` short-circuits to a no-op for this call
-            // path only. Never reuse this instance outside better-auth's hooks.
-            assertCanWrite: () => Promise.resolve(),
-          });
+          const organizationService = createServices(repositories, withTransaction).organizationsService;
           const organization = await organizationService.getBySlug(DEFAULT_ORGANIZATION.slug);
 
           return {
@@ -179,15 +171,7 @@ export const auth = betterAuth({
       create: {
         after: async (user) => {
           const repositories = createRepositories(db);
-          const organizationService = createOrganizationsService({
-            repositories,
-            withTransaction,
-            // Same reasoning as the session hook above: this runs inside a better-auth database
-            // hook as part of provisioning a brand-new user, so there is no established caller
-            // whose team membership we could check. The no-op `assertCanWrite` is scoped to this
-            // hook and must never be reused for a normal request flow.
-            assertCanWrite: () => Promise.resolve(),
-          });
+          const organizationService = createServices(repositories, withTransaction).organizationsService;
           const organization = await organizationService.getBySlug(DEFAULT_ORGANIZATION.slug);
 
           if (organization) {

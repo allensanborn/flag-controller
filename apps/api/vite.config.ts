@@ -33,7 +33,7 @@ export default defineConfig({
       },
     },
     globals: true,
-    setupFiles: resolve(__dirname, 'src/test/setup.ts'),
+    setupFiles: resolve(import.meta.dirname, 'src/test/setup.ts'),
     mockReset: true,
     pool: 'forks',
   },

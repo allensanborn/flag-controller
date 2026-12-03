@@ -38,20 +38,29 @@ export const notAMemberError = (): ForbiddenError =>
 const serviceConfig = {
   repositories: mockRepositories,
   withTransaction: mockWithTransaction,
-  assertCanWrite: mockAssertCanWrite,
+  services: {
+    applicationsService: mockServices.applications,
+    authorizationService: { assertCanWrite: mockAssertCanWrite },
+    environmentsService: mockServices.environments,
+    featureFlagService: mockServices.featureFlags,
+    flagEnvironmentsService: mockServices.flagEnvironments,
+    flagdService: mockServices.flagd,
+    logsService: mockServices.logs,
+    organizationsService: mockServices.organizations,
+    rulesService: mockServices.rules,
+    segmentsService: mockServices.segments,
+    teamsService: mockServices.teams,
+    usersService: mockServices.users,
+    variationsService: mockServices.variations,
+  },
 };
-
-const flagEnvironmentsService = createFlagEnvironmentsService(serviceConfig);
 
 export const createServiceWithMocks = {
   applications: createApplicationsService(serviceConfig),
   authorization: createAuthorizationService(serviceConfig),
   environments: createEnvironmentsService(serviceConfig),
-  featureFlag: createFeatureFlagService({
-    ...serviceConfig,
-    flagEnvironmentsService,
-  }),
-  flagEnvironments: flagEnvironmentsService,
+  featureFlag: createFeatureFlagService(serviceConfig),
+  flagEnvironments: createFlagEnvironmentsService(serviceConfig),
   flagd: createFlagdService(serviceConfig),
   logs: createLogsService(serviceConfig),
   organizations: createOrganizationsService(serviceConfig),

@@ -663,7 +663,7 @@ For a complete example, see [feature-flag.test.ts](./src/routes/post/application
 
 #### Service Tests
 
-Build real service instances with `createServiceWithMocks` and mock repositories:
+Build real service instances with `createServiceWithMocks` and mock repositories. When a service calls another service, configure and assert that dependency through `mockServices` rather than mocking the dependency's repositories. See the [service test pattern](./src/test/README.md#service-test-pattern).
 
 ```ts
 import { createServiceWithMocks, mockRepositories } from 'test/testUtils.js';

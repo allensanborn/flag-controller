@@ -22,7 +22,11 @@ interface ListApplicationFilters {
   teamIds?: string[];
 }
 
-function createApplicationsService({ repositories, withTransaction, assertCanWrite }: ServiceDependencies) {
+function createApplicationsService({
+  repositories,
+  withTransaction,
+  services,
+}: ServiceDependencies<'applicationsService'>) {
   return {
     listApplications: async (
       params: ServiceListParams<typeof applications.$inferSelect, ListApplicationFilters, ListApplicationsWith>,
@@ -82,7 +86,7 @@ function createApplicationsService({ repositories, withTransaction, assertCanWri
       };
     },
     createApplication: async (payload: ApplicationInsert, actorId: string) => {
-      await assertCanWrite(actorId, 'team', payload.teamId);
+      await services.authorizationService.assertCanWrite(actorId, 'team', payload.teamId);
 
       const existing = await repositories.applicationsRepository.findByName(payload.name);
 
@@ -143,7 +147,7 @@ function createApplicationsService({ repositories, withTransaction, assertCanWri
     },
 
     updateApplication: async (id: string, payload: Partial<ApplicationInsert>, actorId: string) => {
-      await assertCanWrite(actorId, 'application', id);
+      await services.authorizationService.assertCanWrite(actorId, 'application', id);
 
       const existingApplication = await repositories.applicationsRepository.findById(id);
 
@@ -174,7 +178,7 @@ function createApplicationsService({ repositories, withTransaction, assertCanWri
     },
 
     deleteApplication: async (applicationId: string, actorId: string) => {
-      await assertCanWrite(actorId, 'application', applicationId);
+      await services.authorizationService.assertCanWrite(actorId, 'application', applicationId);
 
       const existingApplication = await repositories.applicationsRepository.findById(applicationId);
 

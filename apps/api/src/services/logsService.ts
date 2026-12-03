@@ -9,7 +9,7 @@ import type { logs } from 'db/schema/logs.js';
 
 export type LogsService = ReturnType<typeof createLogsService>;
 
-function createLogsService({ repositories }: ServiceDependencies) {
+function createLogsService({ repositories }: ServiceDependencies<'logsService'>) {
   return {
     listLogs: async (params: ServiceListParams<typeof logs.$inferSelect, LogsListFilters, never>) => {
       const sort = listParamsSortToString(params.sort.field, params.sort.direction);

@@ -17,7 +17,7 @@ import { ActionType, FieldErrorCode, SubjectType } from 'shared-types';
 
 export type SegmentsService = ReturnType<typeof createSegmentsService>;
 
-function createSegmentsService({ repositories, withTransaction, assertCanWrite }: ServiceDependencies) {
+function createSegmentsService({ repositories, withTransaction, services }: ServiceDependencies<'segmentsService'>) {
   async function listSegments(
     params: ServiceListParams<typeof segments.$inferSelect, SegmentsFilters, SegmentsListWith>,
   ) {
@@ -45,7 +45,7 @@ function createSegmentsService({ repositories, withTransaction, assertCanWrite }
 
   return {
     createSegment: async (payload: SegmentsCreate, actorId: string) => {
-      await assertCanWrite(actorId, 'application', payload.applicationId);
+      await services.authorizationService.assertCanWrite(actorId, 'application', payload.applicationId);
 
       const existing = await repositories.segmentsRepository.findByKey(payload.applicationId, payload.key);
 
@@ -75,7 +75,7 @@ function createSegmentsService({ repositories, withTransaction, assertCanWrite }
       });
     },
     createManySegments: async (payload: SegmentsCreate[], actorId: string) => {
-      await assertCanWrite(
+      await services.authorizationService.assertCanWrite(
         actorId,
         'application',
         payload.map((segment) => segment.applicationId),
@@ -146,7 +146,7 @@ function createSegmentsService({ repositories, withTransaction, assertCanWrite }
       return segment;
     },
     updateSegment: async (id: string, payload: SegmentsUpdate, actorId: string) => {
-      await assertCanWrite(actorId, 'segment', id);
+      await services.authorizationService.assertCanWrite(actorId, 'segment', id);
 
       const existingSegment = await repositories.segmentsRepository.findById(id);
 

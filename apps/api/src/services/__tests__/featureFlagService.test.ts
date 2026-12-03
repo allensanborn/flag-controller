@@ -7,7 +7,13 @@ import { PAGINATION_NO_LIMIT } from '../../constants/pagination.js';
 import { ColumnSortingDirection } from '../../types/common.js';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../errors/AppError.js';
 import type { CreateFeatureFlagPayload, FeatureFlagService } from 'services/featureFlagService.js';
-import { createServiceWithMocks, mockAssertCanWrite, mockRepositories, notAMemberError } from 'test/testUtils.js';
+import {
+  createServiceWithMocks,
+  mockAssertCanWrite,
+  mockRepositories,
+  mockServices,
+  notAMemberError,
+} from 'test/testUtils.js';
 
 const applicationId = 'app-1';
 const environmentKey = EnvironmentKey.Development;
@@ -103,19 +109,18 @@ describe('featureFlagService', () => {
       },
     };
 
-    it('atomically creates the flag, its variations, a flag-environment row per env, and writes logs', async () => {
+    it('creates the flag and variations, provisions flag environments, and writes logs', async () => {
       const createdFlag = { ...baseFlag, id: 'flag-2', key: 'new-flag', description: createPayload.description };
       const createdVariationOn = { ...baseVariationOn, flagId: createdFlag.id };
       const createdVariationOff = { ...baseVariationOff, flagId: createdFlag.id };
       const otherEnvironment = { ...baseEnvironment, id: 'env-2', key: EnvironmentKey.Production };
 
       vi.mocked(mockRepositories.applicationsRepository.findById).mockResolvedValue(baseApplication);
-      vi.mocked(mockRepositories.environmentsRepository.list).mockResolvedValue([baseEnvironment, otherEnvironment]);
       vi.mocked(mockRepositories.featureFlagsRepository.create).mockResolvedValue(createdFlag);
       vi.mocked(mockRepositories.flagVariationsRepository.create)
         .mockResolvedValueOnce(createdVariationOn)
         .mockResolvedValueOnce(createdVariationOff);
-      vi.mocked(mockRepositories.flagEnvironmentsRepository.createMany).mockResolvedValue([
+      const flagEnvironments = [
         {
           ...baseFlagEnvironment,
           flagId: createdFlag.id,
@@ -129,7 +134,8 @@ describe('featureFlagService', () => {
           defaultServeId: createdVariationOn.id,
           defaultServeKey: createdVariationOn.key,
         },
-      ]);
+      ];
+      vi.mocked(mockServices.flagEnvironments.provisionForFlag).mockResolvedValue(flagEnvironments);
       vi.mocked(mockRepositories.logsRepository.create).mockResolvedValue({
         id: 'log-1',
         actorId: actor.id,
@@ -156,21 +162,25 @@ describe('featureFlagService', () => {
       });
 
       expect(mockRepositories.flagVariationsRepository.create).toHaveBeenCalledTimes(2);
-      expect(mockRepositories.flagEnvironmentsRepository.createMany).toHaveBeenCalledExactlyOnceWith([
+      expect(mockServices.flagEnvironments.provisionForFlag).toHaveBeenCalledExactlyOnceWith(
         {
+          applicationId,
           defaultServeId: createdVariationOn.id,
           enabled: createPayload.enabled,
-          environmentId: baseEnvironment.id,
           flagId: createdFlag.id,
         },
-        {
-          defaultServeId: createdVariationOn.id,
-          enabled: createPayload.enabled,
-          environmentId: otherEnvironment.id,
-          flagId: createdFlag.id,
-        },
-      ]);
+        mockRepositories,
+      );
       expect(mockRepositories.logsRepository.create).toHaveBeenCalledTimes(5);
+      for (const flagEnvironment of flagEnvironments) {
+        expect(mockRepositories.logsRepository.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            environmentId: flagEnvironment.environmentId,
+            newData: flagEnvironment,
+            subjectType: SubjectType.FeatureFlagEnvironment,
+          }),
+        );
+      }
     });
 
     it('throws ValidationError when variations is empty', async () => {

@@ -18,13 +18,17 @@ import { UnprocessableError } from '../errors/AppError.js';
 
 export type FlagEnvironmentsService = ReturnType<typeof createFlagEnvironmentsService>;
 
-function createFlagEnvironmentsService({ repositories, withTransaction, assertCanWrite }: ServiceDependencies) {
+function createFlagEnvironmentsService({
+  repositories,
+  withTransaction,
+  services,
+}: ServiceDependencies<'flagEnvironmentsService'>) {
   if (!withTransaction) {
     throw new Error('flagEnvironmentsService requires withTransaction');
   }
   const service = {
     createFlagEnvironment: async (payload: FlagEnvironmentsCreate, userId: string) => {
-      await assertCanWrite(userId, 'featureFlag', payload.flagId);
+      await services.authorizationService.assertCanWrite(userId, 'featureFlag', payload.flagId);
 
       return repositories.flagEnvironmentsRepository.create(payload);
     },
@@ -62,7 +66,7 @@ function createFlagEnvironmentsService({ repositories, withTransaction, assertCa
       payload: FlagEnvironmentsUpdate,
       userId: string,
     ) => {
-      await assertCanWrite(userId, 'featureFlag', flagId);
+      await services.authorizationService.assertCanWrite(userId, 'featureFlag', flagId);
 
       if (payload.defaultServeId !== undefined) {
         const variation = await repositories.flagVariationsRepository.findById(payload.defaultServeId);
