@@ -131,9 +131,10 @@ In order to use the database for local development:
 1. Ensure [Postgres](https://www.postgresql.org/) is downloaded for local development.
 2. Create a local database, for example:
    ```bash
-   createdb feature_flag_db
+   createdb feature-flag-db
    ```
-3. Ensure you have a `.env` file set up with a `DATABASE_URL` that points to this database. For example, update the placeholder URL in `.env.example` to `postgresql://<your-postgres-user>:<your-password>@localhost:5432/feature_flag_db?schema=public`.
+   Or skip steps 1 and 2 and run `docker compose up -d db` from the repo root, which creates the same database.
+3. Copy `.env.example` to `.env`. Its `DATABASE_URL` already matches the `db` service in `docker-compose.yml`. If you use your own Postgres, change the user and password in the URL to match it.
 4. From the `apps/api` directory, apply the committed migrations with `pnpm migrate`. This updates the database with the existing Drizzle migrations in `drizzle`.
 
 #### Migrations
