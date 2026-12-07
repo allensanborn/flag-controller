@@ -26,6 +26,7 @@ const bodySchema = {
   properties: {
     description: { type: 'string' },
   },
+  additionalProperties: false,
 } as const;
 const schema = {
   description: 'Updates a segment',

@@ -1,19 +1,13 @@
 // SPDX-FileCopyrightText: © 2026 CVS Health and/or one of its affiliates.
 // SPDX-License-Identifier: Apache-2.0
 
+import AjvCompiler from '@fastify/ajv-compiler';
+import type { AnySchema } from 'ajv';
 import type { FastifyInstance } from 'fastify';
 import type { FromSchema } from 'json-schema-to-ts';
-import { Ajv } from 'ajv';
-import { default as formatsPlugin } from 'ajv-formats';
 
 import { problemSchema } from 'schemas/responses.js';
 import { ruleSchema, updateFeatureFlagRuleSchema, updateSegmentRuleSchema } from 'schemas/rules.js';
-
-const ajv = new Ajv({
-  coerceTypes: false,
-});
-
-formatsPlugin.default(ajv);
 
 const bodySchema = {
   type: 'array',
@@ -33,9 +27,13 @@ const schema = {
 };
 
 async function patchRules(fastify: FastifyInstance) {
+  const validatorCompiler = AjvCompiler()(fastify.getSchemas() as Record<string, AnySchema>, {
+    customOptions: { coerceTypes: false, removeAdditional: false },
+  });
+
   fastify.patch<{
     Body: FromSchema<typeof bodySchema>;
-  }>('/rules', { schema, validatorCompiler: ({ schema }) => ajv.compile(schema) }, async (request, reply) => {
+  }>('/rules', { schema, validatorCompiler }, async (request, reply) => {
     const result = await fastify.services.rulesService.updateMany(request.body, request.user.id);
 
     reply.code(200).send(result);

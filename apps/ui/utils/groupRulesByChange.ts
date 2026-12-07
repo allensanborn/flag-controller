@@ -59,13 +59,10 @@ function groupRulesByChange(rules: Rule[], existingRules: RulesJoined[]) {
         return [rules[0], rules[1], rules[2], [...rules[3], updatedRuleWithOrderPosition]];
       }
 
+      const { flagId, environmentId, key, ...updatedRule } = updatedRuleWithOrderPosition;
+
       // Unknown rules are also treated as updated rules
-      return [
-        rules[0],
-        [...rules[1], updatedRuleWithOrderPosition as PatchFeatureFlagRulesRequestPayload],
-        rules[2],
-        rules[3],
-      ];
+      return [rules[0], [...rules[1], updatedRule as PatchFeatureFlagRulesRequestPayload], rules[2], rules[3]];
     },
     [[], [], [], []],
   );

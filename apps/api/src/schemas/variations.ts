@@ -30,6 +30,7 @@ export const createVariationSchema = {
     value: variationSchema.properties.value,
   },
   required: ['flagId', 'key', 'value'],
+  additionalProperties: false,
 } as const;
 export const updateVariationSchema = {
   type: 'object',

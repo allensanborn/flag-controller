@@ -211,6 +211,7 @@ export const updateFeatureFlagRuleSchema = {
   },
   minProperties: 2,
   required: ['id'],
+  additionalProperties: false,
 } as const;
 export const updateSegmentRuleSchema = {
   type: 'object',
@@ -221,6 +222,7 @@ export const updateSegmentRuleSchema = {
   },
   minProperties: 2,
   required: ['id'],
+  additionalProperties: false,
 } as const;
 export const createFeatureFlagRuleSchema = {
   type: 'object',

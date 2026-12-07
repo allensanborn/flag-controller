@@ -124,11 +124,10 @@ describe('groupRulesByChange', () => {
     expect(updatedRules).toHaveLength(2);
     expect(updatedRules[0]).toMatchObject({
       id: 'rule-2',
-      key: 'existing-rule-2',
       orderPosition: 1,
       serveVariationId: 'var-z',
     });
-    expect(updatedRules[1]).toMatchObject({ id: 'rule-4', key: 'rule-to-modify', orderPosition: 2 });
+    expect(updatedRules[1]).toMatchObject({ id: 'rule-4', orderPosition: 2 });
 
     expect(deletedRules).toHaveLength(1);
     expect(deletedRules[0]).toMatchObject({ id: 'rule-3', key: 'rule-to-delete', orderPosition: 2 });

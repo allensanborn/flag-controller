@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: © 2026 CVS Health and/or one of its affiliates.
 // SPDX-License-Identifier: Apache-2.0
 
-import { Ajv } from 'ajv';
+import AjvCompiler from '@fastify/ajv-compiler';
+import type { AnySchema } from 'ajv';
 import type { FastifyInstance } from 'fastify';
 import type { FromSchema } from 'json-schema-to-ts';
-import type { PreSerializedFromSchema } from '../../types/preSerializedFromSchema.js';
 
-import { problemSchema } from 'schemas/responses.js';
+import type { PreSerializedFromSchema } from '../../types/preSerializedFromSchema.js';
 import { createVariationSchema, variationSchema } from 'schemas/variations.js';
+import { problemSchema } from 'schemas/responses.js';
 
 interface Reply {
   200: PreSerializedFromSchema<typeof response200Schema>;
@@ -35,11 +36,11 @@ const schema = {
   tags: ['variations'],
 };
 
-const ajv = new Ajv({
-  coerceTypes: false,
-});
-
 async function postVariations(fastify: FastifyInstance) {
+  const validatorCompiler = AjvCompiler()(fastify.getSchemas() as Record<string, AnySchema>, {
+    customOptions: { coerceTypes: false },
+  });
+
   fastify.post<{
     Body: FromSchema<typeof schema.body>;
     Reply: Reply;
@@ -47,7 +48,7 @@ async function postVariations(fastify: FastifyInstance) {
     '/variations',
     {
       schema,
-      validatorCompiler: ({ schema }) => ajv.compile(schema),
+      validatorCompiler,
     },
     async (request, reply) => {
       const result = await fastify.services.variationsService.createManyVariations(request.body, request.user.id);
