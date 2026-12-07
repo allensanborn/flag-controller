@@ -53,6 +53,6 @@ describe('RulesList', () => {
 
     await userEvent.click(screen.getByLabelText('Remove rule'));
 
-    expect(screen.getByText('Cancel removal')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel removal' })).toBeInTheDocument();
   });
 });

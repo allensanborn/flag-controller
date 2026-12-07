@@ -21,13 +21,13 @@ describe('ReadOnlySidebarRulesList', () => {
       </TestProviders>,
     );
 
-    expect(screen.getByText('Rules')).toBeInTheDocument();
-    expect(screen.getByText('rule-1')).toBeInTheDocument();
-    expect(screen.getByText('rule-2')).toBeInTheDocument();
-    expect(screen.getByText('New rule')).toBeInTheDocument();
-    expect(screen.getByText('default rule')).toBeInTheDocument();
-    expect(screen.getByText('rule-1').closest('a')).toHaveAttribute('href', '#rule-rule-id');
-    expect(screen.getByText('rule-2').closest('a')).toHaveAttribute('href', '#rule-rule-id-2');
-    expect(screen.getByText('default rule').closest('a')).toHaveAttribute('href', '#default-rule');
+    expect(screen.getByRole('heading', { name: 'Rules' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /rule-1$/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /rule-2$/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /New rule$/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'default rule' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /rule-1$/ })).toHaveAttribute('href', '#rule-rule-id');
+    expect(screen.getByRole('link', { name: /rule-2$/ })).toHaveAttribute('href', '#rule-rule-id-2');
+    expect(screen.getByRole('link', { name: 'default rule' })).toHaveAttribute('href', '#default-rule');
   });
 });

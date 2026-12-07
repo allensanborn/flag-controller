@@ -23,10 +23,10 @@ describe('FeatureFlagsFilters', () => {
     render(<FeatureFlagsFilters onApplyFilters={onApplyFilters} initialFilters={initialFilters} />);
 
     fireEvent.click(screen.getByLabelText('Filtering'));
-    fireEvent.click(screen.getByText('Boolean'));
-    fireEvent.click(screen.getByText('Development'));
-    fireEvent.click(screen.getByText('Archived only'));
-    fireEvent.click(screen.getByText('Apply filters'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Boolean' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Development' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Archived only' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
 
     await waitFor(() => {
       expect(onApplyFilters).toHaveBeenCalledExactlyOnceWith({
@@ -50,13 +50,13 @@ describe('FeatureFlagsFilters', () => {
     render(<FeatureFlagsFilters onApplyFilters={onApplyFilters} initialFilters={initialFilters} />);
 
     fireEvent.click(screen.getByLabelText('Filtering'));
-    fireEvent.click(screen.getByText('Boolean'));
-    fireEvent.click(screen.getByText('Development'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Boolean' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Development' }));
 
     expect(screen.getByLabelText('Boolean')).toBeChecked();
     expect(screen.getByLabelText('Development')).toBeChecked();
 
-    fireEvent.click(screen.getByText('Reset filters'));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
 
     await waitFor(() => {
       expect(screen.getByLabelText('Boolean')).not.toBeChecked();

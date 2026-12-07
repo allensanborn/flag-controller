@@ -101,7 +101,7 @@ describe('ReadOnlyFeatureFlagRules', () => {
       </TestProviders>,
     );
 
-    await userEvent.click(screen.getByText('Production'));
+    await userEvent.click(screen.getByRole('tab', { name: 'Production' }));
 
     expect(mocks.push).toHaveBeenCalledExactlyOnceWith(
       '/applications/applicationName/feature-flags/featureFlagKey?rulesEnvironment=production',

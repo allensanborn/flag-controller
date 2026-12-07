@@ -30,14 +30,14 @@ describe('ChangeDetails', () => {
   it('handles opening changes', () => {
     render(<ChangeDetails auditEntry={baseAuditEntry} />);
 
-    fireEvent.click(screen.getByText('View change details'));
+    fireEvent.click(screen.getByRole('button', { name: 'View change details' }));
 
-    expect(screen.getByText('Change details')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Change details' })).toBeVisible();
   });
 
   it('disables button if no changes', () => {
     render(<ChangeDetails auditEntry={{ ...baseAuditEntry, oldData: null, newData: null }} />);
 
-    expect(screen.getByText('View change details')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'View change details' })).toBeDisabled();
   });
 });

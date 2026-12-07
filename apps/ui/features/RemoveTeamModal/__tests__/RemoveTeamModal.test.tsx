@@ -26,7 +26,7 @@ describe('RemoveTeamModal', () => {
       <RemoveTeamModal open onClose={onClose} onSuccess={vi.fn()} team={{ id: 'team-1', name: 'Iguana Ecommerce' }} />,
     );
 
-    await userEvent.click(screen.getByText('Cancel'));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(onClose).toHaveBeenCalledOnce();
   });

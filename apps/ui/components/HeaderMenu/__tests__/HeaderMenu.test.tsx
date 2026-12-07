@@ -19,20 +19,20 @@ describe('HeaderMenu', () => {
     render(<HeaderMenu />);
 
     await userEvent.click(screen.getByLabelText('Header menu'));
-    await userEvent.click(screen.getByText('Support channel'));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Support channel' }));
 
     await waitFor(() => {
       expect(open).toHaveBeenCalledExactlyOnceWith('login.supportUrl', '_blank');
     });
 
-    await userEvent.click(screen.getByText('ui.documentationLabel'));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'ui.documentationLabel' }));
 
     await waitFor(() => {
       expect(open).toHaveBeenCalledTimes(2);
       expect(open).toHaveBeenCalledWith('ui.documentationUrl', '_blank');
     });
 
-    await userEvent.click(screen.getByText('Log out'));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Log out' }));
 
     await waitFor(() => {
       expect(authClient.signOut).toHaveBeenCalledOnce();

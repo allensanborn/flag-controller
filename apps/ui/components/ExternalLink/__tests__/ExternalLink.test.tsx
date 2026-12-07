@@ -13,6 +13,6 @@ describe('ExternalLink', () => {
 
     render(<ExternalLink href={testHref} label={testLabel} />);
 
-    expect(screen.getByText(testLabel)).toHaveAttribute('href', testHref);
+    expect(screen.getByRole('link', { name: testLabel })).toHaveAttribute('href', testHref);
   });
 });

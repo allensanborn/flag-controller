@@ -31,9 +31,9 @@ describe('ChangeDetailsModal', () => {
 
     render(<ChangeDetailsModal auditEntry={baseAuditEntry} open onClose={onClose} />);
 
-    expect(screen.getByText('Change details')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Change details' })).toBeInTheDocument();
 
-    const [, closeButton] = screen.getAllByText('Close');
+    const [, closeButton] = screen.getAllByRole('button', { name: 'Close' });
 
     if (closeButton) {
       fireEvent.click(closeButton);

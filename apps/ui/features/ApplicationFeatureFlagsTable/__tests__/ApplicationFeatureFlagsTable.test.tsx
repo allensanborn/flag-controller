@@ -50,7 +50,7 @@ describe('ApplicationFeatureFlagsTable', () => {
     );
 
     expect(await screen.findByText(featureFlag.key)).toBeInTheDocument();
-    expect(screen.getByText(featureFlagDisabled.key)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: featureFlagDisabled.key })).toBeInTheDocument();
   });
 
   it('should allow the user to search for a feature flag', async () => {

@@ -56,8 +56,8 @@ describe('FeatureFlagsTable', () => {
     );
 
     expect(await screen.findByText(featureFlag.applicationName)).toBeInTheDocument();
-    expect(screen.getByText(featureFlag.key)).toBeInTheDocument();
-    expect(screen.getByText(featureFlagDisabled.key)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: featureFlag.key })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: featureFlagDisabled.key })).toBeInTheDocument();
   });
 
   it('should render an archive action for each flag', async () => {
@@ -123,7 +123,7 @@ describe('FeatureFlagsTable', () => {
       expect.any(Object),
     );
 
-    await userEvent.click(screen.getByText('Created'));
+    await userEvent.click(screen.getByRole('button', { name: 'Created' }));
 
     expect(mocks.replace).toHaveBeenCalledWith('/flags?sort=createdAt%3Aasc', { scroll: false });
   });
@@ -143,7 +143,7 @@ describe('FeatureFlagsTable', () => {
 
     await userEvent.click(screen.getByLabelText('Filtering'));
     await userEvent.click(await screen.findByText('Object'));
-    await userEvent.click(screen.getByText('Apply filters'));
+    await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
 
     expect(mocks.replace).toHaveBeenCalledWith('/flags?filters=featureFlagTypes%3Dobject&page=1', { scroll: false });
   });
@@ -165,7 +165,7 @@ describe('FeatureFlagsTable', () => {
       expect.any(Object),
     );
 
-    await userEvent.click(screen.getByText('Flag'));
+    await userEvent.click(screen.getByRole('button', { name: 'Flag' }));
 
     expect(mocks.replace).toHaveBeenCalledWith('/flags?sort=key%3Adesc', { scroll: false });
   });

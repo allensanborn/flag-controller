@@ -24,7 +24,7 @@ describe('CreateTeamModal', () => {
 
     render(<CreateTeamModal onClose={onClose} open onSuccess={onSuccess} />);
 
-    await userEvent.click(screen.getByText('Cancel'));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(onClose).toHaveBeenCalledOnce();
   });

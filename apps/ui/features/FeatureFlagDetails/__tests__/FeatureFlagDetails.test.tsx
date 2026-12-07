@@ -38,7 +38,7 @@ describe('FeatureFlagDetails', () => {
 
     expect(screen.getByText('Team')).toBeInTheDocument();
     expect(screen.getAllByText('Application').length).toBeGreaterThan(0);
-    expect(screen.getByText(teamName)).toBeInTheDocument();
-    expect(screen.getByText(applicationName)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: teamName })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: applicationName })).toBeInTheDocument();
   });
 });

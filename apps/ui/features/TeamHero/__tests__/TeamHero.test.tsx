@@ -48,7 +48,7 @@ describe('TeamHero', () => {
     );
 
     await userEvent.click(await screen.findByRole('button', { name: 'Actions' }));
-    await userEvent.click(screen.getByText('Remove team'));
+    await userEvent.click(screen.getByRole('menuitem', { name: /Remove team/ }));
 
     expect(
       screen.getByText(

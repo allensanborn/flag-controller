@@ -24,7 +24,7 @@ describe('FeatureFlagDescription', () => {
     expect(await screen.findByText('Save')).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText('Flag description'), ' 1');
-    await userEvent.click(screen.getByText('Save'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
       expect(fetch).toHaveBeenCalledTimes(1);
@@ -59,7 +59,7 @@ describe('FeatureFlagDescription', () => {
     expect(await screen.findByText('Save')).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText('Flag description'), ' 1');
-    await userEvent.click(screen.getByText('Save'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText('System error')).toBeInTheDocument();
     expect(await screen.findByText('Something went wrong on our end. Try again in a moment.')).toBeInTheDocument();

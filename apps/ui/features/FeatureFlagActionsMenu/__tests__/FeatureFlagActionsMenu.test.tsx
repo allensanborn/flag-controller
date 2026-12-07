@@ -36,8 +36,8 @@ describe('FeatureFlagActionsMenu', () => {
       </TestProviders>,
     );
 
-    await userEvent.click(screen.getByText('Actions'));
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
 
-    expect(screen.getAllByText('Archive flag').length).toBeGreaterThan(0);
+    expect(screen.getByRole('menuitem', { name: /Archive flag/ })).toBeInTheDocument();
   });
 });

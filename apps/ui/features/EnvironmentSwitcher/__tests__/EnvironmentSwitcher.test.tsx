@@ -32,7 +32,7 @@ describe('EnvironmentSwitcher', () => {
       </TestProviders>,
     );
 
-    await userEvent.click(screen.getByText('Production'));
+    await userEvent.click(screen.getByRole('tab', { name: 'Production' }));
 
     await waitFor(() => {
       expect(mocks.push).toHaveBeenCalledWith(expect.stringContaining('rulesEnvironment=production'), {

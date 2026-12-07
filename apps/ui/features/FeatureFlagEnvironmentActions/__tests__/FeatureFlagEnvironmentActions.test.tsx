@@ -52,7 +52,7 @@ describe('FeatureFlagEnvironmentActions', () => {
 
     expect(await screen.findAllByText('On')).toHaveLength(2);
 
-    await userEvent.click(screen.getByText('Production'));
+    await userEvent.click(screen.getByRole('switch', { name: 'Production' }));
 
     expect(await screen.findByText('Off')).toBeInTheDocument();
   });
@@ -79,7 +79,7 @@ describe('FeatureFlagEnvironmentActions', () => {
 
     expect(await screen.findAllByText('On')).toHaveLength(2);
 
-    await userEvent.click(screen.getByText('Production'));
+    await userEvent.click(screen.getByRole('switch', { name: 'Production' }));
 
     expect(await screen.findByText('Error saving changes')).toBeInTheDocument();
   });

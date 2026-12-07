@@ -40,7 +40,7 @@ describe('RemoveApplicationModal', () => {
       />,
     );
 
-    await userEvent.click(screen.getByText('Cancel'));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(onClose).toHaveBeenCalledOnce();
   });

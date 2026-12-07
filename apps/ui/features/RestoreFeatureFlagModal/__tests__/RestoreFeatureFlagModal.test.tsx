@@ -67,7 +67,7 @@ describe('RestoreFeatureFlagModal', () => {
       </RestoreFeatureFlagModal>,
     );
 
-    await userEvent.click(screen.getByText('Open Modal'));
+    await userEvent.click(screen.getByRole('button', { name: 'Open Modal' }));
 
     expect(
       await screen.findByText(

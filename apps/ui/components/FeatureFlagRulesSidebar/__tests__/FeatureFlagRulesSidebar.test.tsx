@@ -77,9 +77,9 @@ describe('FeatureFlagRulesSidebar', () => {
       </TestProviders>,
     );
 
-    expect(screen.getByText('Rules')).toBeInTheDocument();
-    expect(screen.getByText('rule-1')).toBeInTheDocument();
-    expect(screen.getByText('rule-2')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Rules' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /rule-1$/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /rule-2$/ })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
 

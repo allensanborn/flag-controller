@@ -29,7 +29,7 @@ describe('SegmentRule', () => {
 
     expect(screen.queryByText('AND')).toBe(null);
 
-    await userEvent.click(screen.getByText('Add AND condition'));
+    await userEvent.click(screen.getByRole('button', { name: 'Add AND condition' }));
 
     expect(screen.getByText('AND')).toBeInTheDocument();
   });

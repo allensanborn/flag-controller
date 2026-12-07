@@ -45,9 +45,9 @@ describe('ApplicationHero', () => {
     );
 
     await userEvent.click(await screen.findByRole('button', { name: 'Create' }));
-    await userEvent.click(screen.getByText('Flag'));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Flag' }));
 
-    expect(screen.getByText('Create Flag')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Create Flag' })).toBeInTheDocument();
   });
 
   it('shows the create segment modal when the Segment menu item is clicked', async () => {
@@ -63,8 +63,8 @@ describe('ApplicationHero', () => {
     );
 
     await userEvent.click(await screen.findByRole('button', { name: 'Create' }));
-    await userEvent.click(screen.getByText('Segment'));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Segment' }));
 
-    expect(screen.getByText('Create Segment')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Create Segment' })).toBeInTheDocument();
   });
 });

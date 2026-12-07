@@ -43,6 +43,10 @@ pnpm test:unit   # run in watch mode
 pnpm test:ci     # run with coverage (used in CI)
 ```
 
+### Testing Library queries
+
+Follow [Testing Library's query priority](https://testing-library.com/docs/queries/about/#priority) to test the UI as users experience it. Prefer `getByRole` with an accessible name for controls and other named elements, for example `screen.getByRole('button', { name: 'Save' })`. Use other queries when more appropriate: `getByLabelText` for form fields, or `getByText` for non-interactive text without a useful named role.
+
 ### Mocking API calls
 
 In component and feature tests, mock the network boundary with `global.fetch`. Do not mock modules under `api/requests`, React Query hooks, queries, or mutations. Keeping those layers real ensures tests exercise request construction, query behavior, and component integration together.

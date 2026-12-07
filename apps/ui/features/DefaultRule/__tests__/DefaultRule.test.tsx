@@ -44,7 +44,7 @@ describe('DefaultRule', () => {
 
     expect(screen.getByLabelText('Serve')).toHaveValue(variation2.id);
 
-    await userEvent.click(screen.getByText('Cancel edit'));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel edit' }));
 
     expect(screen.getByLabelText('Serve')).toHaveValue(variation2.id);
   });

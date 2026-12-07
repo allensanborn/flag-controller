@@ -92,7 +92,7 @@ describe('SegmentRules', () => {
       </TestProviders>,
     );
 
-    await userEvent.click(screen.getByText('Save'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(mocks.dispatch).toHaveBeenCalledTimes(1);
     const submittedFormData = mocks.dispatch.mock.calls[0]?.[0] as FormData;

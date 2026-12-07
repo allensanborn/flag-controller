@@ -97,7 +97,7 @@ describe('ContextRuleCondition', () => {
       </TestProviders>,
     );
 
-    await userEvent.click(screen.getByText('Remove condition'));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove condition' }));
 
     expect(onRemove).toHaveBeenCalledExactlyOnceWith('condition-2');
   });

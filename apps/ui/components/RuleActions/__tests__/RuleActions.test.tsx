@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: © 2026 CVS Health and/or one of its affiliates.
 // SPDX-License-Identifier: Apache-2.0
 
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { RuleActions } from '../RuleActions';
@@ -10,12 +10,10 @@ describe('RuleActions', () => {
   it('should handle moving a rule', async () => {
     const onMoveDown = vi.fn();
     const onMoveUp = vi.fn();
-    const { getByLabelText } = render(
-      <RuleActions onMoveDown={onMoveDown} onMoveUp={onMoveUp} removeEnabled removed={false} />,
-    );
+    render(<RuleActions onMoveDown={onMoveDown} onMoveUp={onMoveUp} removeEnabled removed={false} />);
 
-    await userEvent.click(getByLabelText('Move up'));
-    await userEvent.click(getByLabelText('Move down'));
+    await userEvent.click(screen.getByLabelText('Move up'));
+    await userEvent.click(screen.getByLabelText('Move down'));
 
     expect(onMoveDown).toBeCalledTimes(1);
     expect(onMoveUp).toBeCalledTimes(1);
@@ -26,7 +24,7 @@ describe('RuleActions', () => {
     const onMoveUp = vi.fn();
     const onRemove = vi.fn();
     const onRestore = vi.fn();
-    const { getByText } = render(
+    render(
       <RuleActions
         onMoveDown={onMoveDown}
         onMoveUp={onMoveUp}
@@ -37,7 +35,7 @@ describe('RuleActions', () => {
       />,
     );
 
-    await userEvent.click(getByText('Remove'));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
 
     expect(onRemove).toHaveBeenCalledTimes(1);
   });
@@ -47,7 +45,7 @@ describe('RuleActions', () => {
     const onMoveUp = vi.fn();
     const onRemove = vi.fn();
     const onRestore = vi.fn();
-    const { getByText } = render(
+    render(
       <RuleActions
         onMoveDown={onMoveDown}
         onMoveUp={onMoveUp}
@@ -58,7 +56,7 @@ describe('RuleActions', () => {
       />,
     );
 
-    await userEvent.click(getByText('Undo rule removal'));
+    await userEvent.click(screen.getByRole('button', { name: 'Undo rule removal' }));
 
     expect(onRestore).toHaveBeenCalledTimes(1);
   });

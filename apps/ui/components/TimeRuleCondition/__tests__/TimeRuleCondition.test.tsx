@@ -69,6 +69,6 @@ describe('TimeRuleCondition', () => {
 
     expect(screen.getByLabelText('Start Date')).toBeInTheDocument();
     expect(screen.getByLabelText('End Date')).toBeInTheDocument();
-    expect(screen.getByText('End time')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'End time' })).toBeInTheDocument();
   });
 });

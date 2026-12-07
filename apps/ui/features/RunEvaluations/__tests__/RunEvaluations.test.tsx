@@ -47,7 +47,7 @@ describe('RunEvaluations', () => {
 
     expect(screen.getByText('Must be valid JSON.')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByText('Reset'));
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
     fireEvent.blur(screen.getByTestId('context-editor'), { target: { innerText: '{"key": "value"}' } });
 
     expect(screen.queryByText('Must be valid JSON.')).not.toBeInTheDocument();
@@ -56,7 +56,7 @@ describe('RunEvaluations', () => {
     fireEvent.blur(screen.getByLabelText('Date (mm/dd/yyyy)'));
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '10:30' } });
 
-    await userEvent.click(screen.getByText('Test'));
+    await userEvent.click(screen.getByRole('button', { name: 'Test' }));
 
     expect(
       await screen.findByText(
@@ -89,7 +89,7 @@ describe('RunEvaluations', () => {
     );
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Default variation' }), otherVariation.id);
-    await userEvent.click(screen.getByText('Test'));
+    await userEvent.click(screen.getByRole('button', { name: 'Test' }));
 
     expect(
       await screen.findByText(

@@ -31,7 +31,7 @@ describe('CreateApplicationModal', () => {
       wrapper: TestQueryClientProvider,
     });
 
-    await userEvent.click(screen.getByText('Cancel'));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(onClose).toHaveBeenCalledOnce();
   });

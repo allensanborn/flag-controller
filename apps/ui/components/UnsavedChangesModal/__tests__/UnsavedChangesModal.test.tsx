@@ -29,16 +29,16 @@ describe('UnsavedChangesModal', () => {
       </form>,
     );
 
-    expect(screen.getByText(props.title)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: props.title })).toBeInTheDocument();
     expect(screen.getByText(props.body)).toBeInTheDocument();
-    expect(screen.getByText(props.secondaryActionLabel)).toBeInTheDocument();
-    expect(screen.getByText(props.primaryActionLabel)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: props.secondaryActionLabel })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: props.primaryActionLabel })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByText(props.secondaryActionLabel));
+    await userEvent.click(screen.getByRole('button', { name: props.secondaryActionLabel }));
 
     expect(props.onSecondaryAction).toHaveBeenCalledOnce;
 
-    await userEvent.click(screen.getByText('Save and Continue'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save and Continue' }));
 
     expect(props.onPrimaryAction).toHaveBeenCalledOnce();
   });

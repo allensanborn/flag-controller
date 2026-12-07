@@ -60,11 +60,11 @@ describe('FeatureFlagVariationsForm', () => {
       </TestProviders>,
     );
 
-    await userEvent.click(screen.getByText('Add variation'));
+    await userEvent.click(screen.getByRole('button', { name: 'Add variation' }));
 
     expect(screen.getByDisplayValue('new-variation-3')).toBeVisible();
 
-    const [, removeVariationButton] = screen.getAllByText('Remove variation');
+    const [, removeVariationButton] = screen.getAllByRole('button', { name: 'Remove variation' });
 
     if (removeVariationButton) {
       await userEvent.click(removeVariationButton);
@@ -104,9 +104,9 @@ describe('FeatureFlagVariationsForm', () => {
       </TestProviders>,
     );
 
-    await userEvent.click(screen.getByText('Add variation'));
+    await userEvent.click(screen.getByRole('button', { name: 'Add variation' }));
 
-    const addedVariationRemoveButton = screen.getAllByText('Remove variation').at(-1);
+    const addedVariationRemoveButton = screen.getAllByRole('button', { name: 'Remove variation' }).at(-1);
     expect(addedVariationRemoveButton).toBeVisible();
 
     if (addedVariationRemoveButton) {
@@ -207,7 +207,7 @@ describe('FeatureFlagVariationsForm', () => {
     }
 
     expect(screen.getByText('Must be a valid JSON object.')).toBeInTheDocument();
-    expect(screen.getByText('Save')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
   it('should handle an error when saving changes', async () => {

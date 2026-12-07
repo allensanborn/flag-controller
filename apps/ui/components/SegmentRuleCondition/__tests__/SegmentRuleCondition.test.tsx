@@ -66,7 +66,7 @@ describe('SegmentRuleCondition', () => {
       />,
     );
 
-    await userEvent.click(screen.getByText('Remove condition'));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove condition' }));
 
     expect(onRemove).toHaveBeenCalledTimes(1);
     expect(onRemove).toHaveBeenCalledWith('condition-2');

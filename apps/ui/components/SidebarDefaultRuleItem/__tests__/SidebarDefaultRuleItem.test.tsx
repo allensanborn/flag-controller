@@ -10,6 +10,6 @@ describe('SidebarDefaultRuleItem', () => {
   it('should render', () => {
     render(<SidebarDefaultRuleItem />);
 
-    expect(screen.getByText('default rule')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'default rule' })).toBeInTheDocument();
   });
 });

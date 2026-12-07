@@ -158,7 +158,7 @@ describe('FeatureFlagRulesForm', () => {
 
     await userEvent.click(screen.getAllByLabelText('Remove rule')[0] as HTMLElement);
 
-    expect(screen.getByText('Cancel removal')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Cancel removal' })).toBeVisible();
   });
 
   it('should add and remove a new rule', async () => {
@@ -177,7 +177,7 @@ describe('FeatureFlagRulesForm', () => {
       </TestProviders>,
     );
 
-    await userEvent.click(screen.getByText('Add rule'));
+    await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
 
     expect(screen.getByText('New Rule')).toBeVisible();
 
@@ -202,7 +202,7 @@ describe('FeatureFlagRulesForm', () => {
       </TestProviders>,
     );
 
-    await userEvent.click(screen.getByText('Save rules'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save rules' }));
 
     expect(mocks.dispatch).toHaveBeenCalledTimes(1);
   });
@@ -223,7 +223,7 @@ describe('FeatureFlagRulesForm', () => {
       </TestProviders>,
     );
 
-    await userEvent.click(screen.getByText('Add rule'));
+    await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
     await userEvent.type(screen.getByLabelText('Rule key'), '{enter}');
 
     expect(mocks.dispatch).not.toHaveBeenCalled();
@@ -312,10 +312,10 @@ describe('FeatureFlagRulesForm', () => {
     );
 
     expect(screen.getByLabelText('Unsaved changes modal')).toBeVisible();
-    expect(screen.getByText('Your rules have not been saved')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Your rules have not been saved' })).toBeVisible();
     expect(screen.getByText('If you want to keep the rule changes, the rules need to be saved.')).toBeVisible();
-    expect(screen.getByText('Yes, save all rules')).toBeVisible();
-    expect(screen.getByText("No, don't save the rules")).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Yes, save all rules' })).toBeVisible();
+    expect(screen.getByRole('button', { name: "No, don't save the rules" })).toBeVisible();
   });
 
   it('should handle validation unsaved changes by presenting a modal', () => {
@@ -338,13 +338,13 @@ describe('FeatureFlagRulesForm', () => {
     );
 
     expect(screen.getByLabelText('Unsaved changes modal')).toBeVisible();
-    expect(screen.getByText('Your rules have not been saved')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Your rules have not been saved' })).toBeVisible();
     expect(
       screen.getByText(
         'A rule contains incomplete or invalid information and can’t be saved yet. If you leave this page now, your changes will be lost.',
       ),
     ).toBeVisible();
-    expect(screen.getByText('Discard changes')).toBeVisible();
-    expect(screen.getByText('Stay and fix errors')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Discard changes' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Stay and fix errors' })).toBeVisible();
   });
 });
