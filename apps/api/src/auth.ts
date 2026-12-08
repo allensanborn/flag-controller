@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { ActionType, SubjectType, TeamCreateErrorCode } from 'shared-types';
-import { Pool } from 'pg';
 import { APIError } from 'better-auth/api';
 import { sso } from '@better-auth/sso';
 import { isPublicRoutableHost } from '@better-auth/core/utils/host';
@@ -25,7 +24,7 @@ import { SYSTEM } from './constants/common.js';
 import { createProvisionSsoUser, createResolveSsoUser } from 'utils/ssoUser.js';
 import { createWithTransaction } from 'utils/withTransaction.js';
 import { getAuthConfig, type SsoConfig } from './utils/getAuthConfig.js';
-import { poolSettings } from './plugins/drizzle.js';
+import { pool } from './plugins/drizzle.js';
 
 type HookParameters<T extends keyof NonNullable<OrganizationOptions['organizationHooks']>> = Parameters<
   NonNullable<NonNullable<OrganizationOptions['organizationHooks']>[T]>
@@ -35,7 +34,6 @@ type HookParameters<T extends keyof NonNullable<OrganizationOptions['organizatio
 const authConfig = getAuthConfig();
 const ssoConfig = 'sso' in authConfig ? authConfig.sso : undefined;
 
-const pool = new Pool(poolSettings);
 const db = drizzle(pool);
 const withTransaction = createWithTransaction(db);
 

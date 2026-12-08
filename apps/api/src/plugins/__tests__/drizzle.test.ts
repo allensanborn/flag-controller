@@ -62,6 +62,16 @@ describe('drizzlePlugin', () => {
     expect(app.pool.end).toHaveBeenCalledOnce();
   });
 
+  it('verifies the server certificate only when DB_CA_CERT is set', async () => {
+    let { connectionSettings } = await import('../drizzle.js');
+    expect(connectionSettings.ssl?.rejectUnauthorized).toBe(false);
+
+    vi.resetModules();
+    vi.stubEnv('DB_CA_CERT', 'pem');
+    ({ connectionSettings } = await import('../drizzle.js'));
+    expect(connectionSettings.ssl?.rejectUnauthorized).toBe(true);
+  });
+
   it('initializes the database connection from DATABASE_URL', async () => {
     vi.stubEnv('DATABASE_URL', 'postgresql://random-db-url');
 

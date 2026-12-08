@@ -7,7 +7,7 @@ import { Pool, type PoolConfig } from 'pg';
 
 function getSslConfig() {
   return {
-    rejectUnauthorized: false,
+    rejectUnauthorized: !!process.env.DB_CA_CERT,
     ca: process.env.DB_CA_CERT?.replace(/\\n/g, '\n'),
     key: process.env.DB_SSL_KEY?.replace(/\\n/g, '\n'),
     cert: process.env.DB_SSL_CERT?.replace(/\\n/g, '\n'),
@@ -42,28 +42,25 @@ export const poolSettings: PoolConfig = {
   ...connectionSettings,
 };
 
+// Shared by the API and Better Auth (auth.ts), so DB_POOL_MAX caps the whole process.
+export const pool = new Pool(poolSettings);
+
 /**
  * Connects to the database and makes the Drizzle Client available through the fastify server instance
  */
 const drizzlePlugin = fp(async (server) => {
-  try {
-    const pool = new Pool(poolSettings);
-    pool.on('error', (err) => {
-      server.log.error(err, 'Unexpected error on idle client');
-    });
+  pool.on('error', (err) => {
+    server.log.error(err, 'Unexpected error on idle client');
+  });
 
-    const db = drizzle(pool);
+  const db = drizzle(pool);
 
-    server.decorate('drizzle', db);
-    server.decorate('pool', pool);
+  server.decorate('drizzle', db);
+  server.decorate('pool', pool);
 
-    server.addHook('onClose', async (instance) => {
-      await instance.pool.end();
-    });
-  } catch (error) {
-    server.log.error(error, 'Error connecting to database');
-    throw error;
-  }
+  server.addHook('onClose', async (instance) => {
+    await instance.pool.end();
+  });
 });
 
 export default drizzlePlugin;
